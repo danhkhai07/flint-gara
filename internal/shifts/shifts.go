@@ -22,7 +22,9 @@ var Migrations = []database.Migration{database.SQL(`
 		closed_at TEXT, counted_cash INTEGER, expected_cash INTEGER, summary TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '');
 	CREATE UNIQUE INDEX IF NOT EXISTS shifts_open ON shifts(user_id) WHERE closed_at IS NULL;
 	CREATE TABLE IF NOT EXISTS shift_moves (id INTEGER PRIMARY KEY AUTOINCREMENT, shift_id TEXT NOT NULL REFERENCES shifts(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('in','out')),
-		amount INTEGER NOT NULL, reason TEXT NOT NULL, at TEXT NOT NULL);`)}
+		amount INTEGER NOT NULL, reason TEXT NOT NULL, at TEXT NOT NULL);`),
+	database.AddColumn("shift_moves", "method", "TEXT NOT NULL DEFAULT ''"),
+}
 
 var Tables = []string{"shift_moves", "shifts"}
 
@@ -63,6 +65,7 @@ type Move struct {
 	Kind    string `json:"kind"` // in or out
 	Amount  int64  `json:"amount"`
 	Reason  string `json:"reason"`
+	Method  string `json:"method"` // empty for what goes through the drawer
 	At      string `json:"at"`
 }
 type View struct {
@@ -122,7 +125,7 @@ func (s *Service) summary(ctx context.Context, shift *Shift) (out Summary, err e
 	if err != nil {
 		return out, err
 	}
-	if out.Moves, err = database.All[Move](ctx, s.DB, "SELECT id,shift_id,kind,amount,reason,at FROM shift_moves WHERE shift_id=? ORDER BY id", shift.ID); err != nil {
+	if out.Moves, err = database.All[Move](ctx, s.DB, "SELECT id,shift_id,kind,amount,reason,method,at FROM shift_moves WHERE shift_id=? ORDER BY id", shift.ID); err != nil {
 		return out, err
 	}
 	methods, sums := s.Config.Get().PaymentMethods, map[string]int64{}
@@ -144,19 +147,43 @@ func (s *Service) summary(ctx context.Context, shift *Shift) (out Summary, err e
 		}
 	}
 	out.Methods, out.Expected = []MethodSum{}, shift.OpeningCash+out.CashIn-out.CashOut
+	for _, m := range out.Moves {
+		amount := m.Amount
+		if m.Kind == "out" {
+			amount = -amount
+		}
+		if m.Method == "" {
+			out.Expected += amount
+			continue
+		}
+		sums[m.Method] += amount
+		if !slices.Contains(methods, m.Method) {
+			methods = append(slices.Clone(methods), m.Method)
+		}
+	}
+	for _, r := range rows { // money taken under a name that is gone from the settings still counts
+		if !slices.Contains(methods, r.Method) {
+			methods = append(slices.Clone(methods), r.Method)
+		}
+	}
 	for _, m := range methods {
 		if sums[m] != 0 {
 			out.Methods = append(out.Methods, MethodSum{m, sums[m]})
 		}
 	}
-	for _, m := range out.Moves {
-		if m.Kind == "in" {
-			out.Expected += m.Amount
-		} else {
-			out.Expected -= m.Amount
-		}
-	}
 	return out, nil
+}
+
+// KeepCash refuses to give cash another name while a drawer is open: what is in it would no longer add up.
+func (s *Service) KeepCash(ctx context.Context, next *config.Config, changed []string) error {
+	if !slices.Contains(changed, "paymentMethods") || next.PaymentMethods[0] == s.Config.Get().PaymentMethods[0] {
+		return nil
+	}
+	open, err := database.Exists(ctx, s.DB, "SELECT 1 FROM shifts WHERE closed_at IS NULL")
+	if err == nil && open {
+		err = kernel.Invalid("Còn ca đang mở. Chốt ca trước khi đổi hình thức tiền mặt.")
+	}
+	return err
 }
 
 func (s *Service) view(ctx context.Context, shift *Shift) (*View, error) {
@@ -272,6 +299,46 @@ func (s *Service) Move(ctx context.Context, in MoveInput) (string, error) {
 		_, err = s.DB.Exec(ctx, "INSERT INTO shift_moves(shift_id,kind,amount,reason,at) VALUES (?,?,?,?,?)", shift.ID, kind, sum, reason, kernel.Now())
 		return err
 	})
+}
+
+// TakenBack is called when a receipt is cancelled. While its shift is open the receipt just stops counting there. A
+// closed shift was counted and stays as it is, so the money goes through the shift that is open now: of whoever cancels,
+// else of the person who took it, else the only one there is.
+func (s *Service) TakenBack(ctx context.Context, r domain.Receipt) error {
+	if r.ShiftID == nil {
+		return nil
+	}
+	was, err := database.One[Shift](ctx, s.DB, "SELECT "+columns+" FROM shifts WHERE id=?", *r.ShiftID)
+	if was == nil || was.ClosedAt == nil || err != nil {
+		return err
+	}
+	open, err := database.All[Shift](ctx, s.DB, "SELECT "+columns+" FROM shifts WHERE closed_at IS NULL")
+	if err != nil {
+		return err
+	}
+	me := ""
+	if p := access.Asker(ctx); p != nil {
+		me = p.ID
+	}
+	at := slices.IndexFunc(open, func(x Shift) bool { return x.UserID == me })
+	if at < 0 {
+		at = slices.IndexFunc(open, func(x Shift) bool { return x.UserID == was.UserID })
+	}
+	if at < 0 && len(open) == 1 {
+		at = 0
+	}
+	if at < 0 {
+		return nil
+	}
+	kind, method := "out", r.Method
+	if r.Kind == domain.Refund {
+		kind = "in"
+	}
+	if method == s.Config.Get().PaymentMethods[0] {
+		method = ""
+	}
+	_, err = s.DB.Exec(ctx, "INSERT INTO shift_moves(shift_id,kind,amount,reason,method,at) VALUES (?,?,?,?,?,?)", open[at].ID, kind, r.Amount, "Hủy phiếu "+r.Number+" của ca "+was.Number, method, kernel.Now())
+	return err
 }
 
 func (s *Service) Close(ctx context.Context, in CloseInput) (string, error) {

@@ -207,6 +207,9 @@ func (s Store) SaveReceipt(ctx context.Context, r domain.Receipt) error {
 		r.ID, r.Number, r.Kind, r.CustomerID, r.OrderID, r.ReturnID, r.Amount, r.Method, r.Note, r.OccurredAt, r.CreatedAt, r.ShiftID)
 	return err
 }
+func (s Store) RefundsOf(ctx context.Context, returnID string) ([]domain.Receipt, error) {
+	return database.All[domain.Receipt](ctx, s.DB, "SELECT "+receiptColumns+" FROM receipts r WHERE r.return_id=? AND r.cancelled=0 ORDER BY r.number", returnID)
+}
 func (s Store) CancelReceipt(ctx context.Context, id string) error {
 	_, err := s.Exec(ctx, "UPDATE receipts SET cancelled=1 WHERE id=?", id)
 	return err

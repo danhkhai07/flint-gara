@@ -26,7 +26,7 @@ export const returnView = (id: string): Query<ReturnView> => '/api/returns/' + i
 export const saveReturn = (data: ReturnInput, key?: string) => api<ReturnView>('/api/returns', 'POST', data, key ? { key } : {});
 export const cancelReceipt = (id: string) => api<SalesReceiptRow>(`/api/receipts/${id}/cancel`, 'POST', {});
 export const cancelReturn = (id: string) => api<ReturnView>(`/api/returns/${id}/cancel`, 'POST', {});
-export type DocAction = 'send' | 'reject' | 'convert' | 'confirm' | 'reopen' | 'cancel' | 'pick';
+export type DocAction = 'send' | 'accept' | 'reopen' | 'reject' | 'convert' | 'confirm' | 'reopen' | 'cancel' | 'pick';
 export const actOn = (kind: DocKind, id: string, action: DocAction, data = {}) => api<DocView>(`/api/${kind}s/${id}/${action}`, 'POST', data);
 export const deleteDoc = (kind: DocKind, id: string) => api<DoneReply>(`/api/${kind}s/${id}`, 'DELETE');
 export const ordersCsv = (params: Params) => withParams<string>('/api/orders.csv', params);

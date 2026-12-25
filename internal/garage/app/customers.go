@@ -72,6 +72,7 @@ func (s *Service) SaveCustomer(ctx context.Context, id string, in CustomerInput)
 				return kernel.NotFound("")
 			}
 		}
+		owed := c.OpeningReceivable
 		var f kernel.Fields
 		typed := f.Text(in.Code, "code", 40)
 		if f.Err != nil {
@@ -94,6 +95,14 @@ func (s *Service) SaveCustomer(ctx context.Context, id string, in CustomerInput)
 		if isNew {
 			id = kernel.NewID()
 			c.ID = id
+		} else if owed != c.OpeningReceivable {
+			a, err := s.account(ctx, id)
+			if err != nil {
+				return err
+			}
+			if paid := owed - a.OpeningLeft; c.OpeningReceivable < paid {
+				return kernel.Invalid("Khách đã trả %s nợ đầu kỳ, không sửa thấp hơn số đó.", kernel.FormatVN(float64(paid)))
+			}
 		}
 		return s.Store.SaveCustomer(ctx, *c, isNew)
 	})

@@ -1,5 +1,5 @@
 import { api, save, withParams, type Query } from '../../shared/api';
-import type { AnswerInput, DoneReply, Found, AssignInput, GarageCustomerDetail, GarageCustomerInput, GarageCustomerRow, GarageDeliverInput, GarageDocument, GarageOverview, GarageReasonInput, GarageReceipt, GarageReceiptInput, GarageReceiptList, GarageReport, HandInput, IDReply, JobInput, JobList, JobRow, JobView, KitInput, KitView, Need, PartDetail, PartInput, PartRow, PayInput, PlanView, PurchaseDraft, PurchaseInput, RemindInput, Service, ServiceInput, TickInput, VehicleDetail, VehicleInput, VehicleRow, WhenInput } from '../../shared/types.gen';
+import type { AnswerInput, DoneReply, Found, BookingInput, BookingList, BookingRow, AssignInput, GarageCustomerDetail, GarageCustomerInput, GarageCustomerRow, GarageDeliverInput, GarageDocument, GarageOverview, GarageReasonInput, GarageReceipt, GarageReceiptInput, GarageReceiptList, GarageReport, HandInput, IDReply, JobInput, JobList, JobRow, JobView, KitInput, KitView, Need, PartDetail, PartInput, PartRow, PayInput, PlanView, PurchaseDraft, PurchaseInput, RemindInput, Service, ServiceInput, TickInput, VehicleDetail, VehicleInput, VehicleRow, WhenInput } from '../../shared/types.gen';
 
 type Params = Record<string, string | number | undefined | null | false>;
 export const overview: Query<GarageOverview> = '/api/garage/overview';
@@ -43,3 +43,11 @@ export const saveService = (id: string | undefined, data: ServiceInput) => save<
 export const kits: Query<KitView[]> = '/api/kits';
 export const saveKit = (id: string | undefined, data: KitInput) => save<IDReply>('/api/kits', id, data);
 export const stockDocument = (id: string): Query<GarageDocument> => '/api/documents/' + id;
+
+export const bookings: Query<BookingList> = '/api/bookings';
+export const booking = (id: string): Query<BookingRow> => '/api/bookings/' + id;
+export const saveBooking = (id: string | undefined, data: BookingInput) => save<IDReply>('/api/bookings', id, data);
+export const bookingStep = (id: string, step: 'confirm' | 'miss') => api<BookingRow>(`/api/bookings/${id}/${step}`, 'POST', {});
+export const cancelBooking = (id: string, data: GarageReasonInput) => api<BookingRow>(`/api/bookings/${id}/cancel`, 'POST', data);
+/** The vehicle is here: the answer is the id of the job it became. */
+export const receiveBooking = (id: string) => api<IDReply>(`/api/bookings/${id}/receive`, 'POST', {});

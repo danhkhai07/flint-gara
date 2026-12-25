@@ -16,10 +16,10 @@ const gapOf = (s: Shift) => s.closed_at ? (s.counted_cash ?? 0) - (s.expected_ca
 export function ShiftFigures({ s, config }: { s: Shift; config: App }) {
   const cash = config.paymentMethods[0] ?? ''; const difference = gapOf(s) ?? 0;
   return <dl className="totals shift-figures"><Line label="Tiền đầu ca">{fmtMoney(s.opening_cash)}</Line><Line label={`Thu ${cash.toLowerCase()}`}>{signed(s.cash_in)}</Line>{s.cash_out > 0 && <Line label="Hoàn tiền mặt">−{fmtMoney(s.cash_out)}</Line>}
-    {s.moves.map((m) => <Line key={m.id} label={m.reason}>{signed(m.kind === 'in' ? m.amount : -m.amount)}</Line>)}
+    {s.moves.filter((m) => !m.method).map((m) => <Line key={m.id} label={m.reason}>{signed(m.kind === 'in' ? m.amount : -m.amount)}</Line>)}
     <Line label="Tiền mặt phải có" strong>{fmtMoney(s.expected)}</Line>
     {s.closed_at && <><Line label="Đếm được">{fmtMoney(s.counted_cash)}</Line><Line label="Chênh lệch"><span className={difference < 0 ? 'text-danger' : ''}>{difference ? signed(difference) : 'Khớp'}</span></Line></>}
-    {s.methods.filter((m) => m.method !== cash).map((m) => <Line key={m.method} label={m.method}>{fmtMoney(m.amount)}</Line>)}</dl>;
+    {s.methods.filter((m) => m.method !== cash).map((m) => <Line key={m.method} label={m.method + s.moves.filter((x) => x.method === m.method).map((x) => `, gồm ${signed(x.kind === 'in' ? x.amount : -x.amount)} do ${x.reason.charAt(0).toLowerCase()}${x.reason.slice(1)}`).join('')}>{m.amount < 0 ? signed(m.amount) : fmtMoney(m.amount)}</Line>)}</dl>;
 }
 interface Dialog { onClose: () => void; onSaved: () => void }
 function Form({ id, title, button, send, note, children, onClose, onSaved }: { id: string; title: string; button: string; send: () => Promise<unknown>; note?: string; children: ReactNode } & Dialog) {

@@ -34,7 +34,17 @@ type garageSeed struct {
 		repair.KitInput
 		Lines lines `json:"lines"`
 	} `json:"kits"`
-	Jobs []seedJob `json:"jobs"`
+	Jobs     []seedJob     `json:"jobs"`
+	Bookings []seedBooking `json:"bookings"`
+}
+
+// seedBooking is a customer who has asked for a time. When is days from today, hour.
+type seedBooking struct {
+	repair.BookingInput
+	When   []float64 `json:"when"`
+	Link   bool      `json:"link"` // booked by the customer, not by staff
+	Waits  bool      `json:"waits"`
+	Missed bool      `json:"missed"`
 }
 type seedJob struct {
 	Plate      string              `json:"plate"`
@@ -137,7 +147,32 @@ func (data *garageSeed) repair(ctx context.Context, g *Garage, all *seedData, id
 			}})
 		}
 	}
+	for _, b := range data.Bookings {
+		out = append(out, happening{do: func() error { return g.sampleBooking(ctx, b) }})
+	}
 	return out, nil
+}
+
+func (g *Garage) sampleBooking(ctx context.Context, b seedBooking) error {
+	b.StartsAt = g.stamp(kernel.AddDays(g.Config.Get().Clock().Today(), int(b.When[0])), b.When[1], false)
+	id, err := g.WriteBooking(ctx, "", b.BookingInput)
+	if err != nil {
+		return fmt.Errorf("sample booking of %s: %w", b.Plate, err)
+	}
+	made, err := g.Store.Booking(ctx, id)
+	if err != nil {
+		return err
+	}
+	if b.Link {
+		made.Source = "link"
+	}
+	if b.Waits {
+		made.Status = domain.Waiting
+	}
+	if b.Missed {
+		made.Status = domain.Missed
+	}
+	return g.SaveBooking(ctx, *made, false)
 }
 
 func (data *garageSeed) masters(ctx context.Context, g *Garage, all *seedData, ids map[string]string) (err error) {

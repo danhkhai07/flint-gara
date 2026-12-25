@@ -69,7 +69,14 @@ var Migrations = []database.Migration{database.SQL(`
 	  cancelled INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
 	CREATE INDEX IF NOT EXISTS receipts_job ON receipts(job_id);
 	CREATE INDEX IF NOT EXISTS receipts_customer ON receipts(customer_id);`),
-	database.AddColumn("jobs", "planned_at", "TEXT NOT NULL DEFAULT ''")}
+	database.AddColumn("jobs", "planned_at", "TEXT NOT NULL DEFAULT ''"),
+	database.SQL(`
+	CREATE TABLE IF NOT EXISTS bookings (
+	  id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, status TEXT NOT NULL CHECK (status IN ('waiting','confirmed','arrived','missed','cancelled')), source TEXT NOT NULL DEFAULT 'link',
+	  name TEXT NOT NULL, phone TEXT NOT NULL, plate TEXT NOT NULL, plate_key TEXT NOT NULL, type TEXT NOT NULL, make TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '',
+	  work TEXT NOT NULL DEFAULT '', complaint TEXT NOT NULL DEFAULT '', starts_at TEXT NOT NULL, hours REAL NOT NULL DEFAULT 1, note TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
+	  job_id TEXT REFERENCES jobs(id), created_at TEXT NOT NULL);
+	CREATE INDEX IF NOT EXISTS bookings_time ON bookings(starts_at);`)}
 
 // Tables in the order they can be emptied for the demo.
-var Tables = []string{"receipts", "job_return_lines", "job_returns", "job_issues", "job_lines", "jobs", "kit_lines", "kits", "services", "fitments", "shelves", "part_terms", "vehicles", "customers"}
+var Tables = []string{"bookings", "receipts", "job_return_lines", "job_returns", "job_issues", "job_lines", "jobs", "kit_lines", "kits", "services", "fitments", "shelves", "part_terms", "vehicles", "customers"}

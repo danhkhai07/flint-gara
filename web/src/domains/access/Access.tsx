@@ -23,7 +23,7 @@ export const Login = ({ config, onDone }: Entrance) => <Gate config={config} tit
   {config.auth.mode === 'own' && <Field label="Tên đăng nhập"><input name="username" required autoFocus autoComplete="username" autoCapitalize="none" /></Field>}
   <Field label="Mật khẩu"><input type="password" name="password" required autoFocus={config.auth.mode !== 'own'} autoComplete="current-password" /></Field></Gate>;
 export const Setup = ({ config, onDone }: Entrance) => <Gate config={config} title={`Thiết lập ${place(config)}`} note={`Chỉ làm một lần, để tạo tài khoản chủ ${place(config)}.`} button="Bắt đầu dùng" onSubmit={async (form) => { await setup(typed<'code' | 'shop' | 'name' | 'username' | 'password'>(form)); onDone(); }}>
-  <Field label="Mã thiết lập" hint="In ở cửa sổ chạy máy chủ"><input name="code" required autoFocus autoComplete="off" autoCapitalize="none" /></Field>
+  <Field label="Mã thiết lập" hint="In ra lúc cài đặt phần mềm"><input name="code" required autoFocus autoComplete="off" autoCapitalize="none" /></Field>
   <Field label={`Tên ${place(config)}`}><input name="shop" required maxLength={60} /></Field><Field label="Tên của bạn"><input name="name" required maxLength={60} autoComplete="name" /></Field>
   <Field label="Tên đăng nhập"><input name="username" required minLength={3} autoComplete="username" autoCapitalize="none" /></Field>
   <Field label="Mật khẩu" hint="Từ 8 ký tự"><input type="password" name="password" required minLength={8} autoComplete="new-password" /></Field></Gate>;

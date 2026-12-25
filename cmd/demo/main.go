@@ -49,6 +49,9 @@ func answer(s *suite.Suite, req *router.Request, target string) any {
 		return encode(router.Failure(req, err))
 	}
 	req.Path, req.Query = u.Path, u.Query()
+	if res, ok := s.Public(ctx, req); ok {
+		return encode(res)
+	}
 	auth := config.Auth{Mode: config.Open, SignedIn: true}
 	var person *config.Person
 	if s.Access != nil {

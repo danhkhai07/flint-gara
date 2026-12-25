@@ -13,6 +13,7 @@ import { Gatekeeper, Login, PasswordForm, Setup } from '../../domains/access/Acc
 import { appConfig, logout } from '../../domains/access/api';
 import Audit from '../../domains/access/Audit';
 import Users from '../../domains/access/Users';
+import Bookings from '../../domains/garage/Bookings';
 import Customers from '../../domains/garage/Customers';
 import { DRAWINGS } from '../../domains/garage/drawings';
 import Finder from '../../domains/garage/Finder';
@@ -43,6 +44,7 @@ import { can, demoRole, setDemoRole, setMe } from '../../shared/session';
 import { asset } from '../../shared/site';
 import type { App, DocumentType } from '../../shared/types.gen';
 import type { MenuSection, RouteProps } from '../common/sections';
+import { setAccent } from './accent';
 import Settings from './Settings';
 
 setDrawings(DRAWINGS);
@@ -51,10 +53,11 @@ const PAPERS = Object.entries(DOC_TYPES) as [DocumentType, (typeof DOC_TYPES)[Do
 // The menu: the overview, the vehicles in the workshop and their owners, the store, then the books. The app opens on START. Links carry the permission they need; sections without any open page disappear.
 const START = '/xuong';
 const ALL = 'jobs|work|issue|money|stock|reports|catalog';
-const sections = ({ labels }: App): MenuSection[] => ([
+const sections = (config: App): MenuSection[] => { const { labels } = config; return ([
   { label: 'Tổng quan', icon: 'home', links: [['/tong-quan', 'Tổng quan', 'reports']] },
   { label: 'Xe hôm nay', icon: 'today', links: [['/xuong', 'Xe hôm nay', ALL]] },
   { label: 'Lịch xưởng', icon: 'plan', links: [['/lich-xuong', 'Lịch xưởng', 'reports']] },
+  { label: 'Lịch hẹn', icon: 'booking', links: [['/lich-hen', 'Lịch hẹn', 'jobs|reports']] },
   { label: 'Phiếu sửa', icon: 'job', links: [['/phieu-sua', 'Phiếu sửa', ALL]] },
   { label: 'Xe', icon: 'car', links: [['/xe', 'Xe', ALL], ['/nhac-bao-duong', 'Nhắc bảo dưỡng', 'jobs|reports']] },
   { label: labels.customer, icon: 'users', links: [['/khach-hang', labels.customer, 'jobs|money|reports'], ['/thu-tien', 'Thu chi', 'jobs|money|reports']] },
@@ -64,9 +67,9 @@ const sections = ({ labels }: App): MenuSection[] => ([
   { label: 'Công và gói', icon: 'wrench', links: [['/cong-tho', 'Công và gói', 'jobs|catalog|reports']] },
   { label: 'Báo cáo', icon: 'chart', links: [['/bao-cao', 'Báo cáo', 'reports&cost']] },
   { label: 'Cấu hình', icon: 'gear', links: [['/cau-hinh', 'Cấu hình', 'settings'], ['/tai-khoan', 'Tài khoản', 'users'], ['/nhat-ky', 'Nhật ký', 'settings']] },
-] satisfies MenuSection[]).map((x) => ({ ...x, links: x.links.filter(([, , need]) => can(need)) })).filter((x) => x.links.length);
+] satisfies MenuSection[]).map((x) => ({ ...x, links: x.links.filter(([, , need]) => can(need)) })).filter((x) => x.links.length); };
 
-const PAGES: Record<string, ComponentType<RouteProps>> = { '/tong-quan': Overview, '/xuong': Today, '/lich-xuong': Plan, '/phieu-sua': Jobs, '/phu-tung': Parts, '/can-nhap': Needs, '/xe': Vehicles, '/nhac-bao-duong': Reminders, '/khach-hang': Customers, '/thu-tien': Receipts, '/cong-tho': Services, '/bao-cao': Report, '/nha-cung-cap': Suppliers, '/kho': Warehouses, '/cau-hinh': Settings, '/tai-khoan': Users, '/nhat-ky': Audit };
+const PAGES: Record<string, ComponentType<RouteProps>> = { '/tong-quan': Overview, '/xuong': Today, '/lich-xuong': Plan, '/lich-hen': Bookings, '/phieu-sua': Jobs, '/phu-tung': Parts, '/can-nhap': Needs, '/xe': Vehicles, '/nhac-bao-duong': Reminders, '/khach-hang': Customers, '/thu-tien': Receipts, '/cong-tho': Services, '/bao-cao': Report, '/nha-cung-cap': Suppliers, '/kho': Warehouses, '/cau-hinh': Settings, '/tai-khoan': Users, '/nhat-ky': Audit };
 const editOf = (base: string, path: string) => new RegExp('^' + base + '/([\\w-]+)/sua$').exec(path)?.[1];
 function route(path: string, props: RouteProps) {
   const Found = PAGES[path]; if (Found) return <Found {...props} />;
@@ -80,11 +83,6 @@ function route(path: string, props: RouteProps) {
   return <p className="empty">Không tìm thấy trang. <Link to="/">Về trang đầu</Link></p>;
 }
 
-// Text on the accent colour is black or white, whichever reads better on the colour the garage chose.
-function setAccent(hex: string) {
-  const light = (at: number) => { const v = parseInt(hex.slice(at, at + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
-  const root = document.documentElement.style; root.setProperty('--accent', hex); root.setProperty('--on-accent', .2126 * light(1) + .7152 * light(3) + .0722 * light(5) > .18 ? '#1f1f1f' : '#ffffff');
-}
 function apply(config: App) { setFormats(config); setLayout(config); setMe(config.user); setAccent(config.brand.accent); document.title = config.brand.name; }
 
 function Person({ config, onSignOut, onPassword }: { config: App; onSignOut: () => void; onPassword: () => void }) {

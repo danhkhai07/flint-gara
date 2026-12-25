@@ -23,12 +23,6 @@ func (s *salesShop) part(item string, qty, price any, over M) M {
 func labour(name string, price any, over M) M {
 	return with(M{"kind": "service", "name": name, "qty": 1, "unit_price": price, "state": "approved"}, over)
 }
-func with(m, over M) M {
-	for k, v := range over {
-		m[k] = v
-	}
-	return m
-}
 
 func (s *salesShop) car(plate string) string {
 	s.Helper()

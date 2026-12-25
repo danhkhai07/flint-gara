@@ -38,8 +38,8 @@ func (s *Service) readReceipt(in ReceiptInput) (*domain.Receipt, error) {
 		return nil, kernel.Invalid("Nhập số tiền.")
 	}
 	methods := s.Config.Get().PaymentMethods
-	if r.Method = methods[0]; slices.Contains(methods, in.Method) {
-		r.Method = in.Method
+	if r.Method = cmp.Or(in.Method, methods[0]); !slices.Contains(methods, r.Method) {
+		return nil, kernel.Invalid("Hình thức thanh toán \"%s\" không còn dùng, tải lại trang rồi chọn lại.", kernel.Clip(r.Method, 60))
 	}
 	return r, nil
 }

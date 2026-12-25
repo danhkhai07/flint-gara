@@ -452,3 +452,28 @@ func (s Store) SoldLines(ctx context.Context) ([]app.SoldLine, error) {
 func (s Store) OutsideCosts(ctx context.Context) (map[string]int64, error) {
 	return byKey[int64](ctx, s, "SELECT job_id AS key, sum(outside_cost) AS value FROM job_lines WHERE state='approved' GROUP BY job_id")
 }
+
+// ---------- bookings ----------
+
+const bookingColumns = "code,status,source,name,phone,plate,plate_key,type,make,model,work,complaint,starts_at,hours,note,reason,job_id,created_at,id"
+
+func (s Store) Booking(ctx context.Context, id string) (*domain.Booking, error) {
+	return database.One[domain.Booking](ctx, s.DB, "SELECT * FROM bookings WHERE id=?", id)
+}
+func (s Store) BookingByCode(ctx context.Context, code string) (*domain.Booking, error) {
+	return database.One[domain.Booking](ctx, s.DB, "SELECT * FROM bookings WHERE code=?", code)
+}
+func (s Store) SaveBooking(ctx context.Context, b domain.Booking, isNew bool) error {
+	n := strings.Count(bookingColumns, ",")
+	query := "UPDATE bookings SET (" + strings.TrimSuffix(bookingColumns, ",id") + ")=(?" + strings.Repeat(",?", n-1) + ") WHERE id=?"
+	if isNew {
+		query = "INSERT INTO bookings(" + bookingColumns + ") VALUES (?" + strings.Repeat(",?", n) + ")"
+	}
+	return s.exec(ctx, query, b.Code, b.Status, b.Source, b.Name, b.Phone, b.Plate, b.PlateKey, b.Type, b.Make, b.Model, b.Work, b.Complaint, b.StartsAt, b.Hours, b.Note, b.Reason, b.JobID, b.CreatedAt, b.ID)
+}
+func (s Store) Expected(ctx context.Context) ([]domain.Booking, error) {
+	return database.All[domain.Booking](ctx, s.DB, "SELECT * FROM bookings WHERE status IN ('waiting','confirmed') ORDER BY starts_at,created_at")
+}
+func (s Store) ClosedBookings(ctx context.Context, since string) ([]domain.Booking, error) {
+	return database.All[domain.Booking](ctx, s.DB, "SELECT * FROM bookings WHERE status NOT IN ('waiting','confirmed') AND starts_at>=? ORDER BY starts_at DESC LIMIT 200", since)
+}

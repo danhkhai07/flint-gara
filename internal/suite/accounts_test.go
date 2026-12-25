@@ -69,15 +69,7 @@ func memory(t *testing.T) *database.DB {
 func staffed(t *testing.T, app *Suite, people [][2]string) *salesShop {
 	t.Helper()
 	s := &salesShop{T: t, Suite: app, ids: map[string]string{}}
-	s.Guard.Notify = func(e access.Event) { s.events = append(s.events, e) }
-	for _, u := range people {
-		name := u[0] + "1"
-		id, err := s.Access.SaveUser(context.Background(), "", access.UserInput{Username: &name, Name: &u[0], Role: &u[1], Password: "matkhau-" + name}, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		s.ids[u[0]] = id
-	}
+	s.people(people)
 	s.A = s.ok("chu", "POST", "/api/items", M{"name": "A", "unit": "Cái", "price": 100000})["id"].(string)
 	s.B = s.ok("chu", "POST", "/api/items", M{"name": "B", "unit": "Cái", "price": 20000})["id"].(string)
 	s.wh = s.list("chu", "/api/warehouses")[0].(M)["id"].(string)
@@ -86,6 +78,20 @@ func staffed(t *testing.T, app *Suite, people [][2]string) *salesShop {
 		"lines": L{M{"item_id": s.A, "qty": 10, "unit_cost": 60000}, M{"item_id": s.B, "qty": 100, "unit_cost": 5000}}})
 	s.customer = s.ok("chu", "POST", "/api/customers", M{"name": "Khách A"})["id"].(string)
 	return s
+}
+
+// people opens an account for each of them.
+func (s *salesShop) people(people [][2]string) {
+	s.Helper()
+	s.Guard.Notify = func(e access.Event) { s.events = append(s.events, e) }
+	for _, u := range people {
+		name := u[0] + "1"
+		id, err := s.Access.SaveUser(context.Background(), "", access.UserInput{Username: &name, Name: &u[0], Role: &u[1], Password: "matkhau-" + name}, nil)
+		if err != nil {
+			s.Fatal(err)
+		}
+		s.ids[u[0]] = id
+	}
 }
 
 func (s *salesShop) ask(who, method, target string, body M) (int, any) {
@@ -169,4 +175,11 @@ func marshal(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(raw)
+}
+
+func with(m, over M) M {
+	for k, v := range over {
+		m[k] = v
+	}
+	return m
 }

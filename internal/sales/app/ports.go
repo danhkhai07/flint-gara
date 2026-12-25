@@ -41,6 +41,7 @@ type Store interface {
 	LinkReturnMoves(ctx context.Context, returnID string, ledgerIDs []int64) error
 	SaveReceipt(ctx context.Context, r domain.Receipt) error
 	CancelReceipt(ctx context.Context, id string) error
+	RefundsOf(ctx context.Context, returnID string) ([]domain.Receipt, error) // without the cancelled ones
 }
 
 // Goods is what a sale needs to know about an item.
@@ -133,4 +134,5 @@ type Shipping interface {
 // Till says which cash shift the money of this request belongs to.
 type Till interface {
 	Shift(ctx context.Context) (*string, error)
+	TakenBack(ctx context.Context, r domain.Receipt) error // a receipt that was just cancelled
 }

@@ -78,6 +78,12 @@ type Store interface {
 	SoldLines(ctx context.Context) ([]SoldLine, error) // agreed lines of delivered jobs
 	OutsideCosts(ctx context.Context) (map[string]int64, error)
 
+	Booking(ctx context.Context, id string) (*domain.Booking, error)
+	BookingByCode(ctx context.Context, code string) (*domain.Booking, error)
+	SaveBooking(ctx context.Context, b domain.Booking, isNew bool) error
+	Expected(ctx context.Context) ([]domain.Booking, error)                     // vehicles that should still come, soonest first
+	ClosedBookings(ctx context.Context, since string) ([]domain.Booking, error) // the others, latest first
+
 	NextNumber(ctx context.Context, kind Series) (string, error)
 	CodeTaken(ctx context.Context, kind Series, code, exceptID string) (bool, error)
 }

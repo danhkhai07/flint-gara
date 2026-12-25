@@ -18,10 +18,10 @@ export function PrintDoc({ doc: d, kind, config }: { doc: DocView; kind: DocKind
   return <div className="print-only"><CompanyHead config={config} />
     <div className="print-head"><h2>{config.labels[kind].toUpperCase()}</h2><p>Số: {d.number} · Ngày {fmtDate(d.occurred_at)}{d.valid_until && ` · Có hiệu lực đến ${fmtDay(d.valid_until)}`}</p></div>
     <p>{config.labels.customer}: <b>{d.customer.name}</b>{d.customer.phone && ` · ĐT: ${d.customer.phone}`}{d.customer.tax_code && ` · MST: ${d.customer.tax_code}`}</p>
-    {d.address && <p>Địa chỉ giao: {d.address}</p>}{d.salesperson && <p>Nhân viên bán: {d.salesperson}</p>}{d.note && <p>Ghi chú: {d.note}</p>}
+    {d.address && <p>{config.salesPages ? 'Địa chỉ giao' : 'Địa chỉ'}: {d.address}</p>}{d.salesperson && <p>Nhân viên bán: {d.salesperson}</p>}{d.note && <p>Ghi chú: {d.note}</p>}
     <table className="table compact"><thead><tr><th>#</th><th>Mã</th><th>Tên</th><th>ĐVT</th><th className="num">SL</th><th className="num">Đơn giá</th><th className="num">CK</th><th className="num">Thành tiền</th></tr></thead>
       <tbody>{d.lines.map((l, i) => <tr key={l.id}><td>{i + 1}</td><td>{l.code}</td><td>{l.name}{l.note && <><br /><i>{l.note}</i></>}</td><td>{l.unit}</td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtMoney(l.unit_price)}</td><td className="num">{l.discount_pct ? fmtQty(l.discount_pct) + '%' : ''}</td><td className="num">{fmtMoney(l.amount)}</td></tr>)}</tbody></table>
-    <dl className="totals">{row('Tiền hàng', fmtMoney(d.subtotal))}{d.discount > 0 && row('Giảm giá', '−' + fmtMoney(d.discount))}{d.tax_rate > 0 && row(`VAT ${d.tax_rate}%`, fmtMoney(d.tax))}{d.fee > 0 && row(config.labels.fee, fmtMoney(d.fee))}
+    <dl className="totals">{row(config.salesPages ? 'Tiền hàng' : 'Cộng', fmtMoney(d.subtotal))}{d.discount > 0 && row('Giảm giá', '−' + fmtMoney(d.discount))}{d.tax_rate > 0 && row(`VAT ${d.tax_rate}%`, fmtMoney(d.tax))}{d.fee > 0 && row(config.labels.fee, fmtMoney(d.fee))}
       {row('Tổng cộng', `${fmtMoney(d.total)} ${config.currency.symbol}`, true)}{d.paid > 0 && row('Đã thu', fmtMoney(d.paid))}{d.paid > 0 && row('Còn phải thu', fmtMoney(d.remaining))}</dl>
     {config.currency.code === 'VND' && <p>Bằng chữ: <i>{moneyWords(d.total)}</i></p>}
     {kind === 'quote' && config.quoteTerms && <p>{config.quoteTerms}</p>}

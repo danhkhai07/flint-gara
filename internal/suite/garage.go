@@ -41,6 +41,7 @@ func (s *Suite) addGarage(ctx context.Context, file []byte) error {
 		return router.OK(shifts.Me{User: access.Asker(ctx)}, nil) // a garage keeps no shifts
 	})
 	garage.Routes(s.Router, g.Service)
+	s.public = g.openToCustomers()
 	importing.Routes(s.Router, &importing.Service{Stock: s.Inventory, Config: s.Config, ItemExtra: g.importPart, Owners: g.importOwner})
 	return nil
 }
@@ -53,6 +54,7 @@ var garageSettings = []settings.Definition{
 	{Key: "remindDays", Name: "Nhắc trước bao nhiêu ngày", Check: settings.Number(0, 90)},
 	{Key: "openFrom", Name: "Giờ mở cửa", Check: settings.Number(0, 23)},
 	{Key: "openTo", Name: "Giờ đóng cửa", Check: settings.Number(1, 24)},
+	{Key: "booking", Name: "Khách đặt lịch", Check: settings.Shape(map[string]settings.Check{"on": settings.Flag, "days": settings.Number(1, 60), "notice": settings.Number(0, 72), "atOnce": settings.Number(0, 50), "closed": settings.Weekdays, "note": settings.Text(300)})},
 	{Key: "quoteTerms", Name: "Ghi chú báo giá", Check: settings.Text(1000)},
 	{Key: "deliverTerms", Name: "Ghi chú phiếu giao xe", Check: settings.Text(1000)},
 	{Key: "allowNegativeStock", Name: "Xuất khi thiếu tồn", Check: settings.Flag},
@@ -84,7 +86,7 @@ var garageRules = []access.Rule{
 	{Route: "GET /api/report", Can: "reports&cost"},
 	{Route: "GET /api/parts.csv /api/needs.csv", Can: "stock&cost"},
 	{Route: "GET /api/customers /api/customers/{id} /api/receipts", Can: "jobs|money|reports"},
-	{Route: "GET /api/reminders", Can: "jobs|reports"},
+	{Route: "GET /api/reminders /api/bookings /api/bookings/{id}", Can: "jobs|reports"},
 	{Route: "GET /api/needs", Can: "stock|issue|reports"},
 	{Route: "GET /api/suppliers /api/suppliers/{id} /api/documents /api/documents/{id}", Can: "stock|issue"},
 
@@ -101,6 +103,12 @@ var garageRules = []access.Rule{
 	{Route: "POST /api/jobs/{id}/deliver", Can: "jobs", Label: "Giao xe", Event: "job.delivered"},
 	{Route: "POST /api/jobs/{id}/reopen", Can: "cancel", Label: "Mở lại phiếu đã giao", Event: "job.reopened"},
 	{Route: "POST /api/jobs/{id}/cancel", Can: "cancel", Label: "Hủy phiếu sửa", Event: "job.cancelled"},
+	{Route: "POST /api/bookings", Can: "jobs", Label: "Thêm lịch hẹn", Event: "booking.created"},
+	{Route: "PUT /api/bookings/{id}", Can: "jobs", Label: "Sửa lịch hẹn", Event: "booking.changed"},
+	{Route: "POST /api/bookings/{id}/confirm", Can: "jobs", Label: "Xác nhận lịch hẹn", Event: "booking.changed"},
+	{Route: "POST /api/bookings/{id}/cancel", Can: "jobs", Label: "Hủy lịch hẹn", Event: "booking.changed"},
+	{Route: "POST /api/bookings/{id}/miss", Can: "jobs", Label: "Ghi khách không tới", Event: "booking.changed"},
+	{Route: "POST /api/bookings/{id}/receive", Can: "jobs", Label: "Tiếp nhận xe đã hẹn", Event: "job.created"},
 	{Route: "POST /api/receipts", Event: "receipt.created", Choose: func(a *access.Action) (can, label string) {
 		var in repair.ReceiptInput
 		if a.Decode(&in); in.Kind == domain.Refund {
@@ -136,7 +144,7 @@ func (g *Garage) policy() *access.Policy {
 		},
 		Approval: map[string]string{"price": "Giảm giá quá mức cho phép hoặc làm miễn phí", "credit": "Giao xe khi khách còn nợ", "cancel": "Hủy hoặc mở lại chứng từ", "customers": "Sửa nợ đầu kỳ của khách"},
 		Rules:    slices.Concat(garageRules, warehouseRules, accountRules),
-		Targets: slices.Concat([]access.Target{{Prefix: "jobs", Table: "jobs", Column: "number||' · '||(SELECT plate FROM vehicles v WHERE v.id=vehicle_id)"}, {Prefix: "receipts", Table: "receipts", Column: "number"},
+		Targets: slices.Concat([]access.Target{{Prefix: "jobs", Table: "jobs", Column: "number||' · '||(SELECT plate FROM vehicles v WHERE v.id=vehicle_id)"}, {Prefix: "receipts", Table: "receipts", Column: "number"}, {Prefix: "bookings", Table: "bookings", Column: "plate||' · '||name"},
 			{Prefix: "customers", Table: "customers", Column: "name"}, {Prefix: "vehicles", Table: "vehicles", Column: "plate"}, {Prefix: "services", Table: "services", Column: "name"}, {Prefix: "kits", Table: "kits", Column: "name"}}, warehouseTargets),
 		Secret: append(slices.Clone(secret), "outside_cost"), Check: g.check, Settle: g.settle, Detail: g.detail,
 	}
@@ -173,6 +181,9 @@ func (g *Garage) check(ctx context.Context, a *access.Action) error {
 		return err
 	}
 	a.Before = was
+	if err := checkPaid(ctx, g.suite.DB, a); err != nil {
+		return err
+	}
 	may := func(rule string) bool { return access.May(a.Person, rule) }
 	saves := !a.Step && (a.Method == "POST" || a.Method == "PUT")
 	if about(a, "jobs") && saves {

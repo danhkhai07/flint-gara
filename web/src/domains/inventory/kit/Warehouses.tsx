@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useApi, message } from '../../../shared/api';
 import { fmtMoney } from '../../../shared/format';
+import { can } from '../../../shared/session';
 import { PageHead, Modal, Field, useForm } from '../../../kit/ui';
 import { List, Lead, State, Money } from '../../../kit/list';
 import type { PageProps } from '../../../kit/ui';
@@ -37,9 +38,9 @@ export default function Warehouses({ config, toast }: PageProps) {
       columns={[
         { key: 'name', title: config.labels.warehouse, at: 'main', cell: (w) => <Lead title={w.name} sub={[w.code, w.address].filter(Boolean).join(' · ')} tag={!w.active && <State>Ngừng dùng</State>} /> },
         { key: 'skus', title: 'Mặt hàng đang có', num: true, cell: (w) => <span className="quiet">{w.sku_count}</span> },
-        { key: 'value', title: 'Giá trị tồn', num: true, at: 'end', cell: (w) => <Money value={w.stock_value} /> },
+        can('cost') && { key: 'value', title: 'Giá trị tồn', num: true, at: 'end', cell: (w) => <Money value={w.stock_value} /> },
       ]}
-      foot={data && [`${data.length} ${config.labels.warehouse.toLowerCase()}`, ['Giá trị tồn', fmtMoney(data.reduce((s, w) => s + w.stock_value, 0))]]} />
+      foot={data && [`${data.length} ${config.labels.warehouse.toLowerCase()}`, can('cost') && ['Giá trị tồn', fmtMoney(data.reduce((s, w) => s + w.stock_value, 0))]]} />
     {editing && <WarehouseForm wh={editing === 'new' ? null : editing} config={config} onClose={() => setEditing(null)}
       onSaved={() => { setEditing(null); reload(); toast('Đã lưu kho.'); }} />}
   </>;

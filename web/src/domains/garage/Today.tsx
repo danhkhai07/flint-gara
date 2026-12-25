@@ -9,7 +9,8 @@ import { Link, navigate } from '../../shared/router';
 import { can } from '../../shared/session';
 import type { JobRow } from '../../shared/types.gen';
 import { board, step as send } from './api';
-import { Bar, Due, useOpen, useWrite } from './bits';
+import { Bar, Due, useFresh, useOpen, useWrite } from './bits';
+import { ExpectedToday } from './Bookings';
 import { Plate, Stage } from './drawings';
 import { JobSheet, type JobForms } from './JobSheet';
 import { soon, STAGES } from './labels';
@@ -51,7 +52,7 @@ type Picked = { quick: string; type: string; by: string };
 const NONE: Picked = { quick: '', type: '', by: '' };
 let kept = NONE; // stays while other pages are open, and is gone after a reload
 export default function Today({ config, toast }: PageProps) {
-  const { data, error, reload } = useApi(board); const [id, show] = useOpen('/xuong'); const [on, setOn] = useState(kept); const [form, setForm] = useState<JobForms>(''); const [busy, failed, run] = useWrite(toast);
+  const { data, error, reload } = useApi(board); const [id, show] = useOpen('/xuong'); const [on, setOn] = useState(kept); const [form, setForm] = useState<JobForms>(''); const [busy, failed, run] = useWrite(toast); useFresh(reload);
   const pick = (next: Partial<Picked>) => { kept = { ...on, ...next }; setOn(kept); };
   const all = data ?? []; const people = [...new Set([...all.map((j) => j.technician), on.by])].filter(Boolean).sort((a, b) => a.localeCompare(b, 'vi'));
   const some = all.filter((j) => (!on.type || j.vehicle_type === on.type) && (!on.by || j.technician === on.by));
@@ -60,7 +61,7 @@ export default function Today({ config, toast }: PageProps) {
   const ready = async (j: JobRow) => { if (await run(() => send(j.id, 'ready', {}), `${j.plate} đã sửa xong, chờ giao.`)) reload(); };
   return <><PageHead title="Xe hôm nay">
       {config.vehicleTypes.length > 1 && <div className="switch" role="group" aria-label="Loại xe">{[['', 'Tất cả'], ...config.vehicleTypes.map((t) => [t.id, t.label])].map(([k, l]) => <button key={k} type="button" aria-pressed={on.type === k} onClick={() => pick({ type: k ?? '' })}>{l}</button>)}<Thumb /></div>}
-      {can('jobs') && <Link className="button primary today-new" to="/phieu-sua/moi"><Icon name="plus" size={17} />Nhận xe</Link>}</PageHead>
+      {can('jobs') && <Link className="button primary today-new" to="/phieu-sua/moi"><Icon name="plus" size={17} />Nhận xe</Link>}</PageHead><ExpectedToday />
     {all.length > 0 && <div className="quick" role="group" aria-label="Lọc nhanh">{quick.filter((x) => !x.key || x.rows.length || x.key === on.quick).map((x) => <button key={x.key} type="button" aria-pressed={on.quick === x.key} onClick={() => pick({ quick: on.quick === x.key ? '' : x.key })}>{x.label}<span>{x.rows.length}</span></button>)}
       {people.length > 1 && <select value={on.by} aria-label="Thợ" className={on.by ? 'on' : ''} onChange={(e) => pick({ by: e.target.value })}><option value="">Mọi thợ</option>{people.map((x) => <option key={x}>{x}</option>)}</select>}</div>}
     {(error || failed) && <p className="form-error">{error || failed}</p>}{!data && !error && <div className="today" data-wait />}

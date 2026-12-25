@@ -108,7 +108,11 @@ func (d *Doc) Price(terms []LineTerms, discount, taxRate, fee kernel.Num, rates 
 		if err != nil {
 			return err
 		}
-		line := Line{t.ItemID, qty, price, pct, kernel.Round(qty * float64(price) * (1 - pct/100)), note}
+		amount, err := kernel.Worth(qty*float64(price)*(1-pct/100), t.Code)
+		if err != nil {
+			return err
+		}
+		line := Line{t.ItemID, qty, price, pct, amount, note}
 		d.Lines, d.Subtotal = append(d.Lines, line), d.Subtotal+line.Amount
 	}
 	var err error
@@ -203,6 +207,14 @@ func (d *Doc) Accept(now string) error {
 	}
 	d.move(Accepted, "", now)
 	return nil
+}
+
+// Agree closes a quote as sold where no order follows from it.
+func (d *Doc) Agree(now string) error {
+	if d.Status == Accepted {
+		return kernel.Invalid("Khách đã đồng ý báo giá này.")
+	}
+	return d.Accept(now)
 }
 
 // Resend opens a quote again after the order made from it was deleted. It also marks a quote as sent right after saving.

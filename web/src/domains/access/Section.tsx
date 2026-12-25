@@ -17,7 +17,7 @@ export interface Change {
   <K extends keyof App>(key: K, value: App[K]): void;
 }
 /** Changes some fields of a setting that is a group of them. */
-export type ChangePart = <K extends 'brand' | 'company' | 'transfer' | 'intake'>(key: K, value: Partial<App[K]>) => void;
+export type ChangePart = <K extends 'brand' | 'company' | 'transfer' | 'intake' | 'booking'>(key: K, value: Partial<App[K]>) => void;
 export interface SectionBase { config: App; onSaved: () => Promise<void>; toast: PageProps['toast'] }
 export function Section({ title, keys, config, onSaved, toast, children }: SectionBase & { title: string; keys: (keyof App)[]; children: (form: App, set: Change, sub: ChangePart) => ReactNode }) {
   const [draft, setDraft] = useState<Partial<App>>({}); const [busy, setBusy] = useState(false); const form = { ...config, ...draft };

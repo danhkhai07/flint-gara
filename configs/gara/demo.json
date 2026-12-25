@@ -215,5 +215,22 @@
     {"plate":"51L-346.08","daysAgo":4,"km":61200,"complaint":"Dọn xe bán","lines":[["DV0015"]],"technician":"Trọng Nghĩa","hour":13},
     {"plate":"59D3-186.72","daysAgo":4,"km":8100,"complaint":"Bảo dưỡng lần đầu","lines":[["DV0102"]],"technician":"Quang Vinh","hour":14},
     {"plate":"60A-817.43","daysAgo":5,"km":88700,"complaint":"Gầm kêu","lines":[["DV0012"],["DV0011"]],"technician":"Hữu Phước","hour":8}
+  ],
+  "bookings": [
+    {"when":[-1,15],"plate":"51G-208.74","type":"car","make":"Mazda","model":"CX-5","name":"Anh Dũng","phone":"0900 000 101","kinds":["Điều hòa"],"complaint":"Máy lạnh yếu khi chạy chậm","link":true,"missed":true},
+    {"when":[0,16],"plate":"59P1-372.18","type":"bike","make":"Honda","model":"Winner X","name":"Trương Anh Thư","phone":"0979 251 608","kinds":["Truyền động"],"complaint":"Xe rung khi lên ga","link":true},
+    {"when":[0,17],"plate":"51F-559.21","type":"car","make":"Kia","model":"Morning","name":"Võ Văn Tài","phone":"0919 346 780","kinds":["Bảo dưỡng"],"complaint":""},
+    {"when":[1,8],"plate":"51K-770.53","type":"car","make":"Mitsubishi","model":"Xpander","name":"Bùi Ngọc Diệp","phone":"0909 671 238","kinds":["Bảo dưỡng","Phanh"],"complaint":"Thắng kêu khi rà chậm","link":true},
+    {"when":[1,8],"plate":"59T2-648.30","type":"bike","make":"Honda","model":"Wave Alpha","name":"Huỳnh Tấn Lộc","phone":"0918 793 064","kinds":["Bảo dưỡng"],"complaint":"","link":true},
+    {"when":[1,9],"plate":"51L-615.39","type":"car","make":"Hyundai","model":"Tucson","name":"Chị Hương","phone":"0900 000 102","kinds":["Gầm","Kiểm tra"],"complaint":"Đi qua gờ giảm tốc nghe lộc cộc bên phải","link":true,"waits":true},
+    {"when":[1,9],"plate":"60A-817.43","type":"car","make":"Ford","model":"Everest","name":"Trương Anh Thư","phone":"0979 251 608","kinds":["Điều hòa","Bảo dưỡng"],"complaint":"","link":true},
+    {"when":[1,10],"plate":"50H-310.62","type":"car","make":"Hyundai","model":"Grand i10","name":"Anh Tuấn (Minh Phát)","phone":"0908 552 117","kinds":["Phanh"],"complaint":"","hours":3},
+    {"when":[1,13],"plate":"59N2-417.26","type":"bike","make":"Yamaha","model":"Grande","name":"Nguyễn Thị Lan Anh","phone":"0912 735 904","kinds":["Động cơ"],"complaint":"Sáng khó đề","link":true,"waits":true},
+    {"when":[1,15],"plate":"62A-318.74","type":"car","make":"Mazda","model":"3","name":"Hồ Gia Bảo","phone":"0932 485 196","kinds":["Làm đẹp"],"complaint":"","hours":3},
+    {"when":[1,16],"plate":"59C2-880.17","type":"bike","make":"Piaggio","model":"Vespa","name":"Bạn Khánh","phone":"0900 000 103","kinds":["Phanh","Lốp"],"complaint":"","link":true,"waits":true},
+    {"when":[2,9],"plate":"51K-552.80","type":"car","make":"Toyota","model":"Vios","name":"Đinh Công Thành","phone":"0983 472 160","kinds":["Kiểm tra"],"complaint":"Đèn báo động cơ sáng","link":true},
+    {"when":[2,14],"plate":"59L1-225.73","type":"bike","make":"Honda","model":"Lead","name":"Lý Thị Bảo Châu","phone":"0906 514 829","kinds":["Bảo dưỡng"],"complaint":"","link":true},
+    {"when":[3,8],"plate":"51G-733.51","type":"car","make":"Mitsubishi","model":"Xpander","name":"Lê Thanh Bình","phone":"0938 117 652","kinds":["Bảo dưỡng","Gầm"],"complaint":""},
+    {"when":[4,10],"plate":"51M-024.66","type":"car","make":"VinFast","model":"VF 5","name":"Anh Sơn","phone":"0900 000 104","kinds":[],"complaint":"Muốn kiểm tra trước khi đi xa","link":true,"waits":true}
   ]
 }

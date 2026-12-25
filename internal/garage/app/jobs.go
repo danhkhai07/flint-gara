@@ -326,7 +326,7 @@ func (s *Service) readLine(ctx context.Context, x WorkInput, was domain.Line, kn
 			return nil, kernel.Invalid("%s: nhập tên công việc.", at)
 		}
 	}
-	if known {
+	if known && was.SameWork(*l) { // something else in its place was never offered to the customer
 		l.ID, l.State, l.Hours, l.OutsideCost, l.Done, l.WarrantyMonths, l.WarrantyKM = was.ID, was.State, was.Hours, was.OutsideCost, was.Done, was.WarrantyMonths, was.WarrantyKM
 	}
 	if slices.Contains(domain.WorkStates, x.State) {
@@ -355,8 +355,14 @@ func (s *Service) readLine(ctx context.Context, x WorkInput, was domain.Line, kn
 	} else if x.OutsideCost != nil {
 		l.OutsideCost = f.Money(*x.OutsideCost, l.Name+": tiền gia công ngoài")
 	}
+	if f.Err != nil {
+		return nil, f.Err
+	}
+	if _, err := kernel.Worth(l.Qty*float64(l.UnitPrice), l.Name); err != nil {
+		return nil, err
+	}
 	l.Amount = domain.Worth(l.Qty, float64(l.UnitPrice), l.DiscountPct, l.Warranty)
-	return l, f.Err
+	return l, nil
 }
 
 // ---------- the steps of a job ----------
@@ -463,7 +469,9 @@ func (s *Service) Deliver(ctx context.Context, id string, in DeliverInput) error
 			return err
 		}
 		for _, p := range in.Pay {
-			if p.Amount.Float() > 0 {
+			if amount, err := p.Amount.Money("Số tiền khách trả"); err != nil {
+				return err
+			} else if amount > 0 {
 				if _, err := s.take(ctx, w, ReceiptInput{Kind: domain.Collect, Amount: p.Amount, Method: p.Method, Note: p.Note, OccurredAt: at}); err != nil {
 					return err
 				}
@@ -573,7 +581,8 @@ func (s *Service) IssueCancelled(ctx context.Context, e inventory.DocumentCancel
 }
 
 // UnderPriced reports whether a job asks for less than the list price minus the discount someone may give, or gives work
-// away under warranty. Prices that are already on the job were settled before and may stay.
+// away under warranty. What the job already said was settled before, so as much of the
+// same work may stay at that price; more of it is looked at again.
 func (s *Service) UnderPriced(ctx context.Context, id string, in JobInput, maxDiscount float64) (bool, error) {
 	old := &domain.WorkOrder{}
 	if id != "" {
@@ -591,14 +600,29 @@ func (s *Service) UnderPriced(ctx context.Context, id string, in JobInput, maxDi
 			lines = append(lines, WorkInput{ID: l.ID, Kind: l.Kind, ItemID: or(l.ItemID, ""), ServiceID: or(l.ServiceID, ""), Qty: kernel.N(l.Qty), UnitPrice: kernel.N(float64(l.UnitPrice)), DiscountPct: kernel.N(l.DiscountPct), Warranty: l.Warranty, State: l.State})
 		}
 	}
-	standard, asked := 0.0, 0.0
+	allowed := 1 - maxDiscount/100
+	var asked, lowest, settled, kept, before float64
+	agreed := make([]float64, len(old.Lines)) // how much of each line is still at the settled price
+	for i, l := range old.Lines {
+		if agreed[i] = l.Qty; l.State != domain.Declined {
+			before += float64(l.Amount)
+		}
+	}
 	for _, l := range lines {
 		if l.State == domain.Declined {
 			continue
 		}
-		i := slices.IndexFunc(old.Lines, func(x domain.Line) bool { return x.ID == l.ID })
+		// Nobody looked at the price of work that was turned down, nor of something else in the same line.
+		i := slices.IndexFunc(old.Lines, func(x domain.Line) bool {
+			return x.ID == l.ID && x.State != domain.Declined && x.SameWork(domain.Line{Kind: l.Kind, ItemID: &l.ItemID, ServiceID: &l.ServiceID})
+		})
+		qty, same := l.Qty.Float(), 0.0
+		if i >= 0 {
+			same = min(qty, agreed[i])
+			agreed[i] -= same
+		}
 		if l.Warranty {
-			if i >= 0 && old.Lines[i].Warranty {
+			if i >= 0 && old.Lines[i].Warranty && same == qty {
 				continue
 			}
 			return true, nil
@@ -607,24 +631,33 @@ func (s *Service) UnderPriced(ctx context.Context, id string, in JobInput, maxDi
 		if err != nil {
 			return false, err
 		}
-		qty := l.Qty.Float()
 		value := float64(domain.Worth(qty, l.UnitPrice.Float(), l.DiscountPct.Float(), false))
 		asked += value
-		if !found {
-			standard += value
+		full := value // work without a list price costs what is asked
+		if found {
+			full = list * qty
+		}
+		lowest += full * allowed
+		if i < 0 || old.Lines[i].Warranty {
+			settled += full * allowed
 			continue
 		}
-		if i >= 0 && !old.Lines[i].Warranty {
-			list = min(list, float64(old.Lines[i].UnitPrice)*(1-old.Lines[i].DiscountPct/100))
+		was := old.Lines[i]
+		if found {
+			full = float64(was.UnitPrice) * (1 - was.DiscountPct/100) * same
+			settled += list * allowed * (qty - same)
 		}
-		standard += list * qty
+		settled += full
+		kept += min(full, float64(was.Amount))
 	}
 	discount := float64(old.Discount)
 	if in.Discount != nil {
 		discount = in.Discount.Float()
 	}
-	allowed := max(standard*maxDiscount/100, float64(old.Discount))
-	return asked-discount < standard-allowed-1-float64(len(in.Lines)), nil // rounding may take a đồng off each line
+	if before > 0 { // the discount on the whole job stays with the work it was given for
+		settled -= float64(old.Discount) * min(1, kept/before)
+	}
+	return asked-discount < min(lowest, settled)-1-float64(len(lines)), nil // rounding may take a đồng off each line
 }
 
 func (s *Service) listPrice(ctx context.Context, l WorkInput) (price float64, found bool, err error) {

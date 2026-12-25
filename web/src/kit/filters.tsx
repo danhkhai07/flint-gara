@@ -66,10 +66,10 @@ export function FilterBar<V extends FilterValues>({ q, onQ, placeholder = 'Tìm 
   const bar = <div className={'filterbar' + (fields.length ? '' : ' plain')} ref={ref}>
     <div className="searchbox">
       <input type="search" value={q} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onQ(e.target.value)} />
-      <button type="button" className={'filter-btn' + (active.length ? ' on' : '')} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
+      {fields.length > 0 && <button type="button" className={'filter-btn' + (active.length ? ' on' : '')} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.6 5.4V13l-2.8 1V8.4z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
         Bộ lọc{active.length > 0 && <span className="count">{active.length}</span>}
-      </button>
+      </button>}
       {open && <Drop className="filter-panel" role="dialog" aria-label="Bộ lọc">
         <FilterFields fields={fields} values={values} onChange={onChange} />
         <div className="filter-foot">

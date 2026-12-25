@@ -54,19 +54,19 @@ export function DocumentDetail({ id, config, onClose, onChanged, toast }: PagePr
         <thead><tr><th>#</th><th>Mã</th><th>Tên</th><th>ĐVT</th>
           {doc.type === 'count' ? <><th className="num">Tồn sổ sách</th><th className="num">Thực tế</th><th className="num">Chênh lệch</th></>
             : <th className="num">Số lượng</th>}
-          <th className="num">{hasMoney(doc.type) ? 'Đơn giá' : 'Giá vốn'}</th><th className="num">Thành tiền</th></tr></thead>
+          {can('cost') && <><th className="num">{hasMoney(doc.type) ? 'Đơn giá' : 'Giá vốn'}</th><th className="num">Thành tiền</th></>}</tr></thead>
         <tbody>{doc.lines.map((l, i) => <tr key={l.id}><td className="muted desk">{i + 1}</td><td className="at-low"><b>{l.code}</b>{l.shelf && <small>kệ {l.shelf}</small>}</td><td className="at-main">{l.name}</td><td className="desk">{l.unit}</td>
           {doc.type === 'count' ? <><td className="num desk">{l.book_qty == null ? <span className="muted">{fmtQty(l.stock)}*</span> : fmtQty(l.book_qty)}</td>
             <td className="num desk">{fmtQty(l.actual_qty)}</td>
             <td className={'num at-side ' + (l.qty > 0 ? 'text-green' : l.qty < 0 ? 'text-danger' : '')}>{l.book_qty == null ? '—' : (l.qty > 0 ? '+' : '') + fmtQty(l.qty)}</td></>
             : <td className="num at-side">{fmtQty(l.qty)}<span className="phone"> {l.unit}</span></td>}
-          <td className="num desk">{fmtMoney(l.unit_cost)}</td><td className="num at-end">{fmtMoney(Math.round(l.qty * l.unit_cost))}</td></tr>)}</tbody>
+          {can('cost') && <><td className="num desk">{fmtMoney(l.unit_cost)}</td><td className="num at-end">{fmtMoney(Math.round(l.qty * l.unit_cost))}</td></>}</tr>)}</tbody>
       </table></div>
       {doc.type === 'count' && doc.status === 'draft' && <p className="muted small">* Tồn hiện tại, chênh lệch được chốt khi hoàn thành phiếu.</p>}
       <dl className="totals">
         {doc.type === 'receipt' && <><div><dt>Tổng tiền hàng</dt><dd>{fmtMoney(doc.subtotal)}</dd></div>
           <div><dt>Chiết khấu</dt><dd>{fmtMoney(doc.discount)}</dd></div></>}
-        <div className="strong"><dt>{doc.type === 'count' ? 'Giá trị chênh lệch' : hasMoney(doc.type) ? 'Cần trả' : 'Giá trị hàng'}</dt><dd>{fmtMoney(doc.total)}</dd></div>
+        {(hasMoney(doc.type) || can('cost')) && <div className="strong"><dt>{doc.type === 'count' ? 'Giá trị chênh lệch' : hasMoney(doc.type) ? 'Cần trả' : 'Giá trị hàng'}</dt><dd>{fmtMoney(doc.total)}</dd></div>}
         {doc.type === 'receipt' && <div><dt>Đã trả NCC</dt><dd>{fmtMoney(doc.paid)}</dd></div>}
       </dl>
       <div className="print-only signatures"><div>Người lập</div><div>{doc.type === 'receipt' ? 'Người giao' : 'Người nhận'}</div><div>Thủ kho</div></div>
@@ -139,7 +139,7 @@ export function DocumentForm({ type, id, config, toast }: PageProps & { type: Do
       const fromQuery = new URLSearchParams(window.location.search);
       setDoc({ warehouse_id: active[0]?.id ?? '', to_warehouse_id: active[1]?.id ?? '', supplier_id: fromQuery.get('supplier') ?? '',
         reason: config.issueReasons[0]?.id ?? '', note: '', ref: '', discount: 0, paid: 0, occurred_at: toLocalInput(), lines: [] });
-      const item = fromQuery.get('item'); if (item) read(part(item)).then((p) => setDoc((d) => !d || d.lines.length ? d : { ...d, lines: [{ item_id: p.id, code: p.code, name: p.name, unit: p.unit, category: p.category, stock: p.on_hand, cost: p.cost, qty: 1, unit_cost: p.cost, actual_qty: null }] })).catch(() => undefined);
+      const item = fromQuery.get('item'); if (item) read(part(item)).then((p) => setDoc((d) => !d || d.lines.length ? d : { ...d, lines: [{ item_id: p.id, code: p.code, name: p.name, unit: p.unit, category: p.category, stock: p.on_hand, cost: p.cost, qty: 1, unit_cost: p.cost ?? 0, actual_qty: null }] })).catch(() => undefined);
     }
   }, [existing, warehouses]);
 
@@ -153,6 +153,8 @@ export function DocumentForm({ type, id, config, toast }: PageProps & { type: Do
   const change = (fn: (d: Paper) => Partial<Paper>) => setDoc((d) => d && { ...d, ...fn(d) });
   const set = <K extends keyof Paper>(k: K, v: Paper[K]) => change(() => ({ [k]: v }));
   const setLine = <K extends keyof FormLine>(i: number, k: K, v: FormLine[K]) => change((d) => ({ lines: d.lines.map((l, j) => j === i ? { ...l, [k]: v } : l) }));
+  const known = doc.lines.every((l) => l.unit_cost !== undefined); // a draft hides its prices from people who may not see costs
+  const worth = hasMoney(type) ? known : can('cost');
   const subtotal = doc.lines.reduce((s, l) => s + Math.round((Number(l.qty) || 0) * (hasMoney(type) ? l.unit_cost : l.cost)), 0);
   const total = subtotal - (type === 'receipt' ? Math.min(doc.discount, subtotal) : 0);
 
@@ -171,11 +173,11 @@ export function DocumentForm({ type, id, config, toast }: PageProps & { type: Do
       <section className="panel lines-panel">
         <PartPicker warehouse={doc.warehouse_id} exclude={doc.lines.map((l) => l.item_id)} onPick={(item) => change((d) => ({ lines: [...d.lines, {
           item_id: item.id, category: item.category, code: item.code, name: item.name, unit: item.unit, stock: item.qty, cost: item.cost,
-          qty: type === 'count' ? 0 : 1, unit_cost: item.cost, actual_qty: type === 'count' ? item.qty : null }] }))} />
+          qty: type === 'count' ? 0 : 1, unit_cost: item.cost ?? 0, actual_qty: type === 'count' ? item.qty : null }] }))} />
         {doc.lines.length ? <div className="list-scroll"><table className="table lines fold">
           <thead><tr><th>Phụ tùng</th><th className="num">Tồn kho</th>
             {type === 'count' ? <><th className="num">Thực tế</th><th className="num">Lệch</th></> : <th className="num">Số lượng</th>}
-            {hasMoney(type) && <th className="num">Đơn giá</th>}<th className="num">Thành tiền</th><th /></tr></thead>
+            {hasMoney(type) && <th className="num">Đơn giá</th>}{worth && <th className="num">Thành tiền</th>}<th /></tr></thead>
           <tbody>{doc.lines.map((l, i) => {
             const short = ['issue', 'transfer', 'supplier_return'].includes(type) && Number(l.qty) > l.stock;
             return <tr key={l.item_id}>
@@ -186,8 +188,8 @@ export function DocumentForm({ type, id, config, toast }: PageProps & { type: Do
                 <td className={'num desk ' + (Number(l.actual_qty) > l.stock ? 'text-green' : Number(l.actual_qty) < l.stock ? 'text-danger' : '')}>{fmtQty((Number(l.actual_qty) || 0) - l.stock)}</td></>
                 : <td className="num at-qty"><input className={'num-input' + (short ? ' invalid' : '')} type="number" min="0" step={qtyStep()} value={l.qty} aria-label={'Số lượng ' + l.code}
                   onChange={(e) => setLine(i, 'qty', e.target.value)} />{short && <div className="text-danger small">Vượt tồn</div>}</td>}
-              {hasMoney(type) && <td className="num at-price"><MoneyInput className="num-input wide" value={l.unit_cost} aria-label={'Đơn giá ' + l.code} onChange={(v) => setLine(i, 'unit_cost', v)} /></td>}
-              <td className="num at-sum">{type === 'count' ? fmtMoney(Math.round(((Number(l.actual_qty) || 0) - l.stock) * l.cost)) : fmtMoney(Math.round((Number(l.qty) || 0) * (hasMoney(type) ? l.unit_cost : l.cost)))}</td>
+              {hasMoney(type) && <td className="num at-price"><MoneyInput className="num-input wide" value={l.unit_cost} placeholder={l.unit_cost === undefined ? 'Giữ nguyên' : undefined} aria-label={'Đơn giá ' + l.code} onChange={(v) => setLine(i, 'unit_cost', v)} /></td>}
+              {worth && <td className="num at-sum">{type === 'count' ? fmtMoney(Math.round(((Number(l.actual_qty) || 0) - l.stock) * l.cost)) : fmtMoney(Math.round((Number(l.qty) || 0) * (hasMoney(type) ? l.unit_cost : l.cost)))}</td>}
               <td className="at-end"><button className="icon-btn" aria-label={'Bỏ ' + l.code} onClick={() => change((d) => ({ lines: d.lines.filter((_, j) => j !== i) }))}><Icon name="close" /></button></td>
             </tr>;
           })}</tbody></table></div> : <Empty>Tìm và chọn {config.labels.itemShort} ở ô phía trên để thêm vào phiếu.</Empty>}
@@ -207,13 +209,13 @@ export function DocumentForm({ type, id, config, toast }: PageProps & { type: Do
         <Field label="Ghi chú"><textarea rows={2} value={doc.note} onChange={(e) => set('note', e.target.value)} maxLength={1000} /></Field>
         <dl className="totals">
           <div><dt>Tổng số lượng</dt><dd>{fmtQty(doc.lines.reduce((s, l) => s + (Number(type === 'count' ? l.actual_qty : l.qty) || 0), 0))}</dd></div>
-          {type !== 'count' && <div><dt>{hasMoney(type) ? 'Tổng tiền hàng' : 'Giá trị (giá vốn)'}</dt><dd>{fmtMoney(subtotal)}</dd></div>}
+          {type !== 'count' && worth && <div><dt>{hasMoney(type) ? 'Tổng tiền hàng' : 'Giá trị (giá vốn)'}</dt><dd>{fmtMoney(subtotal)}</dd></div>}
         </dl>
         {type === 'receipt' && <>
           <Field label="Chiết khấu"><MoneyInput value={doc.discount} onChange={(v) => set('discount', v)} /></Field>
-          <dl className="totals"><div className="strong"><dt>Cần trả NCC</dt><dd>{fmtMoney(total)}</dd></div></dl>
-          <Field label="Tiền trả NCC" hint={total > 0 && <button type="button" className="linkish" onClick={() => set('paid', total)}>Trả đủ {fmtMoney(total)}</button>}>
-            <MoneyInput value={doc.paid} onChange={(v) => set('paid', v)} /></Field>
+          {worth && <dl className="totals"><div className="strong"><dt>Cần trả NCC</dt><dd>{fmtMoney(total)}</dd></div></dl>}
+          {can('money') && <Field label="Tiền trả NCC" hint={total > 0 && <button type="button" className="linkish" onClick={() => set('paid', total)}>Trả đủ {fmtMoney(total)}</button>}>
+            <MoneyInput value={doc.paid} onChange={(v) => set('paid', v)} /></Field>}
           {total - doc.paid > 0 && <p className="muted small">Ghi nợ NCC: <b>{fmtMoney(total - Math.min(doc.paid, total))}</b></p>}
         </>}
         <Failure>{error}</Failure>

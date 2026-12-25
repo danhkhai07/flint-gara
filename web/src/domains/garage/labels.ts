@@ -1,8 +1,14 @@
-import type { App, JobStage } from '../../shared/types.gen';
+import type { App, BookingStatus, DayLoad, JobStage } from '../../shared/types.gen';
 
 // Where a job stands. The name is also its colour in lists.
 export const STAGES: Record<JobStage, string> = { received: 'Tiếp nhận', quote: 'Chờ khách duyệt', parts: 'Chờ phụ tùng', working: 'Đang sửa', ready: 'Chờ giao xe', delivered: 'Đã giao', cancelled: 'Đã hủy' };
 export const OPEN_STAGES: JobStage[] = ['received', 'quote', 'parts', 'working', 'ready'];
+
+export const BOOKINGS: Record<BookingStatus, string> = { waiting: 'Chờ xác nhận', confirmed: 'Đã xác nhận', arrived: 'Xe đã tới', missed: 'Khách không tới', cancelled: 'Đã hủy' };
+export const LOADS: Record<DayLoad, string> = { quiet: 'vắng', normal: 'vừa', busy: 'đông', full: 'kín' };
+const LONG = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+/** "Thứ Bảy 26/12" */
+export const dayName = (day: string) => `${LONG[new Date(day + 'T00:00:00Z').getUTCDay()]} ${Number(day.slice(8))}/${Number(day.slice(5, 7))}`;
 
 /** What a line comes to; the server counts the same way. The form still holds typed text. */
 export const lineAmount = (l: { warranty?: boolean; qty: number | string; unit_price: number; discount_pct?: number | string }) => l.warranty ? 0 : Math.round((Number(l.qty) || 0) * (l.unit_price || 0) * (1 - (Number(l.discount_pct) || 0) / 100));

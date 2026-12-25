@@ -126,6 +126,17 @@ func Worth(qty, price, discountPct float64, warranty bool) int64 {
 
 func (l Line) agreed(kind WorkKind) bool { return l.State == Approved && l.Kind == kind }
 
+// SameWork tells whether two lines are about the same part or the same piece of labour. An empty id is none.
+func (l Line) SameWork(o Line) bool {
+	of := func(id *string) string {
+		if id == nil {
+			return ""
+		}
+		return *id
+	}
+	return (l.Kind == PartWork) == (o.Kind == PartWork) && of(l.ItemID) == of(o.ItemID) && of(l.ServiceID) == of(o.ServiceID)
+}
+
 // SameTerms compares what the customer agreed to.
 func (l Line) SameTerms(o Line) bool {
 	same := func(a, b *string) bool { return a == b || a != nil && b != nil && *a == *b }

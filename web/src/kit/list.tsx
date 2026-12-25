@@ -85,7 +85,7 @@ export function Goods({ goods, count = 0 }: { goods?: (Pictured & { name: string
   return <div className="goods">{pictures.length > 0 && <span className="goods-pics">{pictures.map((g, i) => <Photo key={i} item={g} />)}</span>}<span>{first.name}{count > 1 && <small>và {count - 1} món khác</small>}</span></div>;
 }
 // The goods of an open document: picture, name, how many, amount.
-export const Line = ({ item, config, sub, note, children }: { item: Pictured & { name: string }; config: App; sub?: ReactNode; note?: string; children?: ReactNode }) => <li><Photo item={item} config={config} /><div><b>{item.name}</b><small>{sub}</small>{note && <small><i>{note}</i></small>}</div><span className="num">{children}</span></li>;
+export const Line = ({ item, config, sub, note, children, plain }: { item: Pictured & { name: string }; config: App; sub?: ReactNode; note?: string; children?: ReactNode; plain?: boolean }) => <li>{!plain && <Photo item={item} config={config} />}<div><b>{item.name}</b><small>{sub}</small>{note && <small><i>{note}</i></small>}</div><span className="num">{children}</span></li>;
 export type Fact = [label: string, value: ReactNode];
 export const Info = ({ rows }: { rows: Fact[] }) => <dl className="info">{rows.filter(([, v]) => v || v === 0).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 // One line of a history: what happened, when, how much.

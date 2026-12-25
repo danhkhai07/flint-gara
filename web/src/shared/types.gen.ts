@@ -27,8 +27,13 @@ export type MoneyKind = 'collect' | 'refund';
 
 export type Fit = 'yes' | 'any' | 'no' | '';
 
+export type BookingStatus = 'waiting' | 'confirmed' | 'arrived' | 'missed' | 'cancelled';
+
+export type DayLoad = 'quiet' | 'normal' | 'busy' | 'full';
+
 export interface App {
   modules: string[];
+  accounts: boolean;
   brand: Brand;
   labels: Labels;
   currency: Currency;
@@ -86,6 +91,7 @@ export interface App {
   openFrom: number;
   openTo: number;
   deliverTerms: string;
+  booking: Booking;
   demo: DemoFlags;
   roles: Option[];
   auth: Auth;
@@ -1408,9 +1414,85 @@ export interface GarageReceiptList {
 export interface PlanView {
   open: number;
   close: number;
+  room: number;
   kinds: string[];
   now: PlanNow;
   days: PlanDay[];
+  ahead: PlanAhead;
+}
+
+export interface BookingPage {
+  demo: boolean;
+  on: boolean;
+  name: string;
+  logo: string;
+  accent: string;
+  address: string;
+  phone: string;
+  note: string;
+  open: number;
+  close: number;
+  types: BookingType[];
+}
+
+export interface BookingDay {
+  day: string;
+  closed: boolean;
+  free: boolean;
+  hours: BookingHour[];
+}
+
+export interface BookInput {
+  type: string;
+  plate: string;
+  make?: string;
+  model?: string;
+  kinds?: string[];
+  complaint?: string;
+  name: string;
+  phone: string;
+  day: string;
+  hour: NumberInput;
+  website?: string;
+}
+
+export interface BookingMove {
+  day: string;
+  hour: NumberInput;
+}
+
+export interface MyBooking {
+  code: string;
+  status: BookingStatus;
+  open: boolean;
+  day: string;
+  hour: string;
+  starts_at: string;
+  type: string;
+  plate: string;
+  vehicle: string;
+  kinds: string[];
+  complaint: string;
+  name: string;
+}
+
+export interface BookingInput {
+  name: string;
+  phone: string;
+  plate: string;
+  type: string;
+  make?: string;
+  model?: string;
+  kinds?: string[];
+  complaint?: string;
+  starts_at: string;
+  hours?: NumberInput;
+  note?: string;
+}
+
+export interface BookingList {
+  today: string;
+  rows: BookingRow[];
 }
 
 export interface GarageOverview {
@@ -1565,6 +1647,15 @@ export interface Make {
   type: string;
   name: string;
   models: string[];
+}
+
+export interface Booking {
+  on: boolean;
+  days: number;
+  notice: number;
+  atOnce: number;
+  closed: number[];
+  note: string;
 }
 
 export interface DemoFlags {
@@ -1940,6 +2031,7 @@ export interface Move {
   kind: string;
   amount: number;
   reason: string;
+  method: string;
   at: string;
 }
 
@@ -2323,9 +2415,62 @@ export interface PlanNow {
 
 export interface PlanDay {
   day: string;
+  closed: boolean;
   jobs: number;
+  booked: number;
+  load: DayLoad;
   hours: number[];
   blocks: PlanBlock[];
+}
+
+export interface PlanAhead {
+  day: string;
+  closed: boolean;
+  jobs: number;
+  booked: number;
+  load: DayLoad;
+  calm: number;
+}
+
+export interface BookingType {
+  id: string;
+  label: string;
+  kinds: string[];
+  makes: BookingMake[];
+}
+
+export interface BookingHour {
+  hour: number;
+  free: boolean;
+}
+
+export interface BookingRow {
+  id: string;
+  code: string;
+  status: BookingStatus;
+  source: string;
+  name: string;
+  phone: string;
+  plate: string;
+  plate_key: string;
+  type: string;
+  make: string;
+  model: string;
+  work: string;
+  complaint: string;
+  starts_at: string;
+  hours: number;
+  note: string;
+  reason: string;
+  job_id: string | null;
+  created_at: string;
+  day: string;
+  kinds: string[];
+  overdue: boolean;
+  vehicle_id: string;
+  vehicle_name: string;
+  plate_color: string;
+  owner: string;
 }
 
 export interface GarageFlow {
@@ -2444,6 +2589,13 @@ export interface PlanBlock {
   guess: boolean;
   more: boolean;
   work: string[];
+  booking: string;
+  phone: string;
   start: number;
   end: number;
+}
+
+export interface BookingMake {
+  name: string;
+  models: string[];
 }

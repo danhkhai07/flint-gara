@@ -1,6 +1,6 @@
 # Flint Gara
 
-Module cho gara sửa xe: **xe hôm nay, lịch xưởng, phiếu sửa chữa, kho phụ tùng, lịch sử xe, nhắc bảo dưỡng, thu chi và hoa hồng thợ**.
+Module cho gara sửa xe: **xe hôm nay, lịch xưởng, khách tự đặt lịch, phiếu sửa chữa, kho phụ tùng, lịch sử xe, nhắc bảo dưỡng, thu chi và hoa hồng thợ**.
 
 Backend **Go**, giao diện **TypeScript** (React), chia theo nghiệp vụ (**Domain-Driven Design**), cài được như ứng dụng (**PWA**).
 
@@ -15,22 +15,28 @@ make            # build giao diện và máy chủ, ra bin/flint
 ./bin/flint     # http://127.0.0.1:5240, cấu hình configs/gara
 make test       # test Go, kiểm tra kiểu TypeScript
 make demo       # bản demo tĩnh cho Cloudflare Pages, ra web/dist-demo
+deploy/release.sh   # gói cài đặt cho máy chủ của khách, ra release/
 ```
+
+Cài lên máy chủ của khách, đăng nhập lần đầu, HTTPS, sao lưu, nâng cấp: xem [docs/HUONG-DAN-CAI-DAT.md](docs/HUONG-DAN-CAI-DAT.md).
 
 | Biến môi trường | Ý nghĩa |
 | --- | --- |
 | `HOST`, `PORT` | Địa chỉ và cổng (mặc định 127.0.0.1, 5240) |
 | `FLINT_CONFIG` | File cấu hình của khách (mặc định `configs/gara/config.json`) |
 | `FLINT_DB` | File SQLite (mặc định `flint.sqlite`). File của bản JavaScript trước đây mở được luôn, nhớ sao lưu trước |
-| `FLINT_BASE` | Đặt trang ở một đường dẫn con, ví dụ `/gara` |
 | `FLINT_TRUST_PROXY=1` | Khi chạy sau Caddy, Nginx hoặc Cloudflare Tunnel |
-| `FLINT_BACKUPS`, `FLINT_BACKUP_KEEP` | Thư mục sao lưu mỗi ngày và số bản giữ lại (mặc định 14). `off` để tắt |
+| `FLINT_BASE` | Đặt trang ở một đường dẫn con, ví dụ `/kho` |
+| `FLINT_COOKIE` | Tên cookie đăng nhập. Đặt khác nhau khi nhiều bản chạy chung một địa chỉ |
+| `FLINT_BACKUPS`, `FLINT_BACKUP_KEEP` | Thư mục sao lưu và số bản giữ lại (mặc định 14). `off` để tắt |
+| `FLINT_BACKUP_HOOK` | Chương trình nhận đường dẫn của mỗi bản sao lưu mới, để chép sang máy khác |
+| `FLINT_BACKUP_DAILY=0` | Không tự sao lưu mỗi ngày, khi đã có lịch bên ngoài |
 | `FLINT_DEMO=0` | Tắt dữ liệu mẫu |
 | `FLINT_FRAME_ANCESTORS` | Các trang được nhúng ứng dụng trong iframe |
 
-`GET /healthz` cho biết máy chủ và dữ liệu có sẵn sàng không.
+Lần đầu mở trang, nhập mã thiết lập mà máy chủ in ra để tạo tài khoản chủ. `flint help` liệt kê các lệnh sao lưu, khôi phục, đặt lại mật khẩu.
 
-Lần đầu mở trang, nhập mã thiết lập mà máy chủ in ra để tạo tài khoản chủ. Quên mật khẩu: `./bin/flint password <tên đăng nhập>`. Sao lưu ngay: `./bin/flint backup`. Khôi phục: `./bin/flint restore <file>` khi máy chủ đã dừng.
+`GET /healthz` cho biết máy chủ và dữ liệu có sẵn sàng không.
 
 ## Khách mới
 
@@ -47,6 +53,16 @@ Lệnh này tạo thư mục khách mới từ `configs/gara` và bỏ dữ li�
 2. **Báo giá.** Thêm phụ tùng, công việc hoặc gói làm sẵn. Phụ tùng đúng dòng xe xếp lên trước. Khách duyệt từng hạng mục, hạng mục bị bỏ được nhắc lại ở lần sau.
 3. **Sửa.** Hạng mục đã duyệt giữ chỗ phụ tùng theo thứ tự phiếu. Thiếu hàng thì xe chuyển sang Chờ phụ tùng và mã đó vào trang Cần nhập. Xuất phụ tùng là lập phiếu xuất kho thật, trừ tồn và ghi giá vốn.
 4. **Giao xe.** Thu một phần hoặc đủ, có mã QR chuyển khoản, hẹn lần bảo dưỡng sau theo ngày hoặc số km. Bảo hành từng hạng mục bắt đầu từ ngày giao.
+
+## Khách tự đặt lịch
+
+Gửi khách link `/dat-lich` (trang Lịch hẹn có sẵn nút chép link và mã QR). Khách chọn việc cần làm và giờ còn trống, không cần tài khoản, rồi nhận link riêng để xem, đổi giờ hoặc hủy. Lịch hẹn hiện ngay trong Lịch xưởng bằng ô gạch chéo và được tính vào mức đông vắng. Khi xe tới, một nút biến lịch hẹn thành phiếu sửa, tự thêm khách và xe nếu chưa có.
+
+- Tắt hoặc bật, số ngày đặt trước, số xe nhận cùng lúc và ngày nghỉ nằm ở Cấu hình, mục Khách tự đặt lịch. Mặc định tắt cho khách mới (`booking.on` trong `config.json`).
+- Khách chỉ thấy giờ nào còn trống, không thấy xe hay khách nào khác. Phần công khai dùng bộ đường dẫn riêng (`garage.PublicRoutes`), giới hạn số lần gửi theo địa chỉ mạng. Chạy sau proxy thì cần `FLINT_TRUST_PROXY=1` để đếm đúng từng khách.
+- Thời gian làm ước theo giờ công của các dịch vụ cùng nhóm. Một giờ hết chỗ khi số xe đang sửa cộng số xe đã hẹn bằng số xe nhận cùng lúc.
+- Phần mềm khác được báo qua webhook với sự kiện `booking.created` và `booking.changed`.
+- Trên bản demo tĩnh, lịch đặt chỉ nằm trong trình duyệt của người đặt.
 
 ## Vai trò
 

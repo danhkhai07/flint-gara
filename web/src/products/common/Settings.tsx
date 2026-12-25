@@ -6,20 +6,18 @@ import { asset } from '../../shared/site';
 import { Field, MoneyInput, PageHead } from '../../kit/ui';
 import type { PageProps } from '../../kit/ui';
 import type { App, Group } from '../../shared/types.gen';
-import { backupFile, backups, backUpNow, resetDemo } from '../../domains/access/api';
+import { backupFile, backupSize, backups, backUpNow, resetDemo } from '../../domains/access/api';
 import type { ReactNode } from 'react';
 import { BANKS } from '../../domains/sales/transfer';
+import { logoFile } from '../../domains/access/logo';
 import { Section, Words, type Change, type SectionBase } from '../../domains/access/Section';
 
-export async function logoFile(file: File) {
-  if (file.type === 'image/svg+xml') { const text = await file.text(); return 'data:image/svg+xml;base64,' + btoa(String.fromCharCode(...new TextEncoder().encode(text))); }
-  const b = await createImageBitmap(file); const s = Math.min(1, 480 / Math.max(b.width, b.height)); const c = Object.assign(document.createElement('canvas'), { width: Math.round(b.width * s), height: Math.round(b.height * s) }); c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/png');
-}
+export { logoFile };
 export function Backups({ toast }: Pick<PageProps, 'toast'>) {
   const { data, error, reload } = useApi(backups); const [busy, setBusy] = useState(false);
   async function now() { setBusy(true); try { await backUpNow(); reload(); toast('Đã sao lưu.'); } catch (e) { toast(message(e), 'error'); } finally { setBusy(false); } }
   return <section className="setting"><h2>Sao lưu</h2><p className="muted">Máy chủ tự sao lưu mỗi ngày và kiểm tra bản sao đọc được. Nên tải một bản về máy khác mỗi tuần.</p>{error && <p className="form-error">{error}</p>}
-    <ul className="rows">{data?.slice(0, 7).map((b) => <li key={b.name}><div className="row"><div>{fmtDateTime(b.at)}<small>{(b.size / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} MB</small></div><a href={asset(backupFile(b.name))} download>Tải về</a></div></li>)}</ul>
+    <ul className="rows">{data?.slice(0, 7).map((b) => <li key={b.name}><div className="row"><div>{fmtDateTime(b.at)}<small>{backupSize(b.size)}</small></div><a href={asset(backupFile(b.name))} download>Tải về</a></div></li>)}</ul>
     <div className="page-actions"><button className="button" disabled={busy} onClick={now}>{busy ? 'Đang sao lưu…' : 'Sao lưu ngay'}</button></div></section>;
 }
 
@@ -36,6 +34,12 @@ export function SampleData({ config, toast, reloadConfig }: PageProps & { reload
 export default function Settings({ config, toast, reloadConfig, more }: PageProps & { reloadConfig: () => Promise<void>; more?: (common: SectionBase) => ReactNode }) {
   const common = { config: { ...config, salespeople: config.staff }, toast, onSaved: reloadConfig };
   const yes = (label: string, form: App, set: Change, k: 'showProfit' | 'allowNegativeStock') => <label className="check wide"><input type="checkbox" checked={form[k]} onChange={(e) => set(k, e.target.checked)} />{label}</label>;
+  const groups = (f: App, set: Change) => <div className="field wide"><span>Nhóm khách và chiết khấu (%)</span><div className="group-list">{f.customerGroups.map((g, i) => { const change = (v: Partial<Group>) => set('customerGroups', f.customerGroups.map((x, j) => j === i ? { ...x, ...v } : x)); return <div key={g.id}><input value={g.label} aria-label="Tên nhóm" maxLength={60} onChange={(e) => change({ label: e.target.value })} /><input type="number" min="0" max="100" step="0.5" aria-label={'Chiết khấu ' + g.label} value={g.discount} onChange={(e) => change({ discount: Number(e.target.value) })} /><button type="button" className="icon-btn" aria-label={'Bỏ nhóm ' + g.label} onClick={() => set('customerGroups', f.customerGroups.filter((_, j) => j !== i))}><Icon name="close" size={16} /></button></div>; })}
+    <button type="button" className="linkish" onClick={() => set('customerGroups', [...f.customerGroups, { id: uid().slice(0, 8), label: '', discount: 0 }])}>Thêm nhóm</button></div></div>;
+  const taxes = (f: App, set: Change) => <><Field label="Thuế suất VAT (%)"><input defaultValue={f.taxRates.join(', ')} onBlur={(e) => { const v = e.target.value.split(/[,;\s]+/).filter(Boolean).map(Number); if (v.join() !== f.taxRates.join()) set('taxRates', v); }} /></Field>
+    <Field label="Thuế suất mặc định"><select value={f.defaultTaxRate} onChange={(e) => set('defaultTaxRate', Number(e.target.value))}>{f.taxRates.map((r) => <option key={r} value={r}>{r}%</option>)}</select></Field></>;
+  const validity = (f: App, set: Change) => <Field label="Báo giá có hiệu lực (ngày)"><input type="number" min="1" max="365" value={f.quoteValidDays} onChange={(e) => set('quoteValidDays', Number(e.target.value))} /></Field>;
+  const terms = (f: App, set: Change) => <Field label="Điều khoản in trên báo giá" wide><textarea rows={2} maxLength={1000} value={f.quoteTerms} onChange={(e) => set('quoteTerms', e.target.value)} /></Field>;
   return <><PageHead title="Cấu hình" /><div className="settings">
     <Section title="Cửa hàng" keys={['brand', 'layout', 'company']} {...common}>{(f, set, sub) => <>
       <div className="wide logo-field">{f.brand.logo && <img src={asset(f.brand.logo)} alt="Logo" />}<label className="button">{f.brand.logo ? 'Đổi logo' : 'Chọn logo'}<input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; try { sub('brand', { logo: await logoFile(file) }); } catch { toast('Không đọc được ảnh này.', 'error'); } }} /></label></div>
@@ -52,15 +56,13 @@ export default function Settings({ config, toast, reloadConfig, more }: PageProp
       <Field label="Ca thu ngân"><select value={f.shifts} onChange={(e) => set('shifts', e.target.value)}><option value="off">Không dùng</option><option value="optional">Tùy thu ngân</option><option value="required">Phải mở ca mới thu tiền</option></select></Field>
       <Field label="Khi khách vượt hạn mức nợ"><select value={f.creditLimit} onChange={(e) => set('creditLimit', e.target.value)}><option value="warn">Cảnh báo</option><option value="block">Không cho xuất kho</option><option value="off">Bỏ qua</option></select></Field></>}</Section>
     <Section title="Bán hàng" keys={['customerGroups', 'taxRates', 'defaultTaxRate', 'priceRounding', 'quoteValidDays', 'quoteTerms', 'channels', 'carriers', 'returnReasons', 'salespeople', 'units', 'showProfit', 'allowNegativeStock']} {...common}>{(f, set) => <>
-      <div className="field wide"><span>Nhóm khách và chiết khấu (%)</span><div className="group-list">{f.customerGroups.map((g, i) => { const change = (v: Partial<Group>) => set('customerGroups', f.customerGroups.map((x, j) => j === i ? { ...x, ...v } : x)); return <div key={g.id}><input value={g.label} aria-label="Tên nhóm" maxLength={60} onChange={(e) => change({ label: e.target.value })} /><input type="number" min="0" max="100" step="0.5" aria-label={'Chiết khấu ' + g.label} value={g.discount} onChange={(e) => change({ discount: Number(e.target.value) })} /><button type="button" className="icon-btn" aria-label={'Bỏ nhóm ' + g.label} onClick={() => set('customerGroups', f.customerGroups.filter((_, j) => j !== i))}><Icon name="close" size={16} /></button></div>; })}
-        <button type="button" className="linkish" onClick={() => set('customerGroups', [...f.customerGroups, { id: uid().slice(0, 8), label: '', discount: 0 }])}>Thêm nhóm</button></div></div>
-      <Field label="Thuế suất VAT (%)"><input defaultValue={f.taxRates.join(', ')} onBlur={(e) => { const v = e.target.value.split(/[,;\s]+/).filter(Boolean).map(Number); if (v.join() !== f.taxRates.join()) set('taxRates', v); }} /></Field>
-      <Field label="Thuế suất mặc định"><select value={f.defaultTaxRate} onChange={(e) => set('defaultTaxRate', Number(e.target.value))}>{f.taxRates.map((r) => <option key={r} value={r}>{r}%</option>)}</select></Field>
-      <Field label="Làm tròn giá theo bảng giá"><MoneyInput value={f.priceRounding} onChange={(v) => set('priceRounding', v || 1)} /></Field><Field label="Báo giá có hiệu lực (ngày)"><input type="number" min="1" max="365" value={f.quoteValidDays} onChange={(e) => set('quoteValidDays', Number(e.target.value))} /></Field>
-      <Field label="Điều khoản in trên báo giá" wide><textarea rows={2} maxLength={1000} value={f.quoteTerms} onChange={(e) => set('quoteTerms', e.target.value)} /></Field>
+      {groups(f, set)}{taxes(f, set)}
+      <Field label="Làm tròn giá theo bảng giá"><MoneyInput value={f.priceRounding} onChange={(v) => set('priceRounding', v || 1)} /></Field>{validity(f, set)}{terms(f, set)}
       <Words label="Kênh bán" value={f.channels} onChange={(v) => set('channels', v)} /><Words label="Đơn vị giao" value={f.carriers} onChange={(v) => set('carriers', v)} /><Words label="Lý do trả hàng" value={f.returnReasons} onChange={(v) => set('returnReasons', v)} />
       <Words label="Nhân viên bán không có tài khoản" value={f.salespeople} onChange={(v) => set('salespeople', v)} /><Words label="Đơn vị tính" value={f.units} onChange={(v) => set('units', v)} />
       {yes('Hiện lãi gộp cho người được xem giá vốn', f, set, 'showProfit')}{yes('Cho bán khi tồn kho không đủ', f, set, 'allowNegativeStock')}</>}</Section></>}
+    {!config.salesPages && <Section title={config.labels.quote} keys={['customerGroups', 'taxRates', 'defaultTaxRate', 'quoteValidDays', 'quoteTerms', 'company', 'units']} {...common}>{(f, set, sub) => <>
+      {groups(f, set)}{taxes(f, set)}{validity(f, set)}<Field label="Tài khoản in trên báo giá"><input value={f.company.bank} maxLength={200} onChange={(e) => sub('company', { bank: e.target.value })} /></Field>{terms(f, set)}<Words label="Đơn vị tính" value={f.units} onChange={(v) => set('units', v)} /></>}</Section>}
     {config.backups && config.user?.role === 'owner' && <Backups toast={toast} />}
     {config.demo.enabled && <SampleData config={config} toast={toast} reloadConfig={reloadConfig} />}
   </div></>;

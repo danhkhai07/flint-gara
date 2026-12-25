@@ -67,6 +67,7 @@
   "remindDays": 14,
   "openFrom": 8,
   "openTo": 18,
+  "booking": { "on": true, "days": 14, "notice": 2, "atOnce": 0, "closed": [], "note": "Đến trễ quá 30 phút vui lòng gọi gara để giữ chỗ." },
   "quoteTerms": "Giá đã gồm công và phụ tùng nêu trên. Phát sinh thêm sẽ báo khách trước khi làm.",
   "deliverTerms": "Bảo hành theo từng hạng mục ghi trên phiếu. Khi bảo hành vui lòng mang theo phiếu này hoặc đọc biển số xe.",
   "allowNegativeStock": false,

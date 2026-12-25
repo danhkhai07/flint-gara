@@ -1,5 +1,5 @@
 // Small pieces that several pages of the garage share.
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Icon } from '../../kit/icons';
 import { Field, Modal, MoneyInput, useForm, type PageProps, type Toast } from '../../kit/ui';
 import { message, useApi } from '../../shared/api';
@@ -24,6 +24,13 @@ export const Failure = ({ children }: { children: ReactNode }) => children ? <p 
 export function useOpen(path: string) {
   const open = useParam('open') ?? ''; const show = (id: string) => { replaceUrl(path + (id ? '?open=' + id : '')); navigateSoft(); };
   return [open, show] as const;
+}
+/** Customers book while the page is open: it looks again when somebody comes back to it, and every minute. */
+export function useFresh(reload: () => void) {
+  useEffect(() => {
+    const look = () => { if (document.visibilityState === 'visible') reload(); }; const timer = window.setInterval(look, 60_000);
+    window.addEventListener('focus', look); window.addEventListener('flint-changed', look); return () => { clearInterval(timer); window.removeEventListener('focus', look); window.removeEventListener('flint-changed', look); };
+  }, [reload]);
 }
 /** Sends one change at a time: what went wrong stands on the page, what went well is said in a toast. The answer is null after a failure. */
 export function useWrite(toast: Toast) {

@@ -411,7 +411,9 @@ func (s *Service) SaveOrder(ctx context.Context, id string, in DocInput) (string
 			}
 		}
 		for _, pay := range in.Pay {
-			if pay.Amount.Float() <= 0 {
+			if amount, err := pay.Amount.Money("Số tiền khách trả"); err != nil {
+				return err
+			} else if amount == 0 {
 				continue
 			}
 			if !confirms {
@@ -466,6 +468,31 @@ func (s *Service) RejectQuote(ctx context.Context, id, reason string) error {
 		return err
 	}
 	return s.quoteStep(ctx, id, func(d *domain.Doc, now string) error { return d.Reject(reason, now) })
+}
+
+// AcceptQuote notes that the customer agreed, for a shop that keeps no orders here.
+func (s *Service) AcceptQuote(ctx context.Context, id string) error {
+	return s.quoteStep(ctx, id, func(d *domain.Doc, now string) error { return d.Agree(now) })
+}
+
+// ReopenQuote takes an answer of the customer back, as long as no order came of it.
+func (s *Service) ReopenQuote(ctx context.Context, id string) error {
+	return s.quoteStep(ctx, id, func(d *domain.Doc, now string) error {
+		if d.Status != domain.Accepted && d.Status != domain.Rejected {
+			return kernel.Invalid("Báo giá này đang mở.")
+		}
+		orders, err := s.OrdersOf(ctx, id)
+		if err != nil {
+			return err
+		}
+		for _, o := range orders {
+			if o.Status != domain.Cancelled {
+				return kernel.Invalid("Báo giá đã chuyển thành đơn %s.", o.Number)
+			}
+		}
+		d.Resend(now)
+		return nil
+	})
 }
 
 // ConvertQuote makes an order from a quote, with the prices that were agreed on.
@@ -783,7 +810,19 @@ func (s *Service) CancelReturn(ctx context.Context, id string) error {
 		if err := s.moveReturn(ctx, r, kernel.Now(), true); err != nil {
 			return err
 		}
-		return s.Store.CancelReturn(ctx, id)
+		refunds, err := s.RefundsOf(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.Store.CancelReturn(ctx, id); err != nil {
+			return err
+		}
+		for _, r := range refunds {
+			if err := s.Till.TakenBack(ctx, r); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
@@ -882,6 +921,9 @@ func (s *Service) CancelReceipt(ctx context.Context, id string) error {
 		if r.Cancelled {
 			return kernel.Invalid("Phiếu đã hủy.")
 		}
-		return s.Store.CancelReceipt(ctx, id)
+		if err := s.Store.CancelReceipt(ctx, id); err != nil {
+			return err
+		}
+		return s.Till.TakenBack(ctx, r.Receipt)
 	})
 }

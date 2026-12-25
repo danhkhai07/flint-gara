@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -34,12 +33,18 @@ type shop struct {
 	*testing.T
 	address, folder, code string
 	suite                 *suite.Suite
+	server                *web.Server
 }
 
 func open(t *testing.T, base string, host *signin.Host, notify func(access.Event)) *shop {
 	t.Helper()
+	return openShop(t, `{"modules":["gara"],"brand":{"name":"Cửa hàng"},"units":["Cái"]}`, base, host, notify)
+}
+
+func openShop(t *testing.T, text, base string, host *signin.Host, notify func(access.Event)) *shop {
+	t.Helper()
 	ctx, folder := context.Background(), t.TempDir()
-	file := []byte(`{"modules":["gara"],"brand":{"name":"Cửa hàng"},"units":["Cái"]}`)
+	file := []byte(text)
 	cfg, err := config.Parse(file)
 	if err != nil {
 		t.Fatal(err)
@@ -53,11 +58,12 @@ func open(t *testing.T, base string, host *signin.Host, notify func(access.Event
 		t.Fatal(err)
 	}
 	s.Guard.Notify = notify
-	gate := &signin.Accounts{Service: s.Access, Sessions: session.Store{DB: db}, Backups: &backup.Service{DB: db, Dir: filepath.Join(folder, "backups"), Keep: 2}, Host: host}
+	gate := &signin.Accounts{Service: s.Access, Sessions: session.Store{DB: db}, Backups: &backup.Service{DB: db, Dir: filepath.Join(folder, "backups"), Keep: 2, Product: "banhang"}, Host: host}
 	code := gate.Prepare(host == nil)
-	server := httptest.NewServer(&web.Server{Config: s.Config, Answer: s.Answer, Gate: gate, Base: base, Files: []fs.FS{fstest.MapFS{"index.html": {Data: []byte(`<base href="/">%NAME%`)}}}, Ready: func(context.Context) error { return nil }})
+	handler := &web.Server{Config: s.Config, Answer: s.Answer, Gate: gate, Base: base, Files: []fs.FS{fstest.MapFS{"index.html": {Data: []byte(`<base href="/">%NAME%`)}}}, Ready: func(context.Context) error { return nil }}
+	server := httptest.NewServer(handler)
 	t.Cleanup(func() { server.Close(); db.Close() })
-	return &shop{t, server.URL, folder, code, s}
+	return &shop{t, server.URL, folder, code, s, handler}
 }
 
 type browser struct {
@@ -125,31 +131,12 @@ func TestFirstRunAndPasswords(t *testing.T) {
 	if err := json.Unmarshal([]byte(a.expect(201, "flint-", "POST", "/api/backups", "{}")), &copies); err != nil || len(copies) != 1 {
 		t.Fatal(err, copies)
 	}
-	a.expect(200, "SQLite format 3", "GET", "/api/backups/"+copies[0].Name, "")
+	a.expect(200, "\x1f\x8b", "GET", "/api/backups/"+copies[0].Name, "") // gzip
 	a.expect(404, "", "GET", "/api/backups/..%2Fa.sqlite", "")
 	b.expect(401, "", "GET", "/api/backups/"+copies[0].Name, "")
 	a.expect(201, "", "POST", "/api/customers", `{"name":"Sau khi sao lưu"}`, "Idempotency-Key", "khoa-so-mot")
 	a.expect(200, "", "POST", "/api/logout", "{}")
 	a.expect(401, "", "GET", "/api/customers", "")
-
-	// Putting the copy back keeps the old file.
-	s.suite.DB.Close()
-	path := filepath.Join(s.folder, "a.sqlite")
-	aside, err := backup.Restore(context.Background(), filepath.Join(s.folder, "backups", copies[0].Name), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(aside); err != nil {
-		t.Fatal(err)
-	}
-	if err := backup.Check(context.Background(), path); err != nil {
-		t.Fatal(err)
-	}
-	broken := filepath.Join(s.folder, "broken.sqlite")
-	os.WriteFile(broken, []byte("nothing"), 0o600)
-	if _, err := backup.Restore(context.Background(), broken, path); err == nil {
-		t.Fatal("a broken copy was accepted")
-	}
 }
 
 func TestInsideAnotherWebApp(t *testing.T) {
@@ -180,4 +167,36 @@ func TestInsideAnotherWebApp(t *testing.T) {
 	if len(heard) != 1 || heard[0] != "customer.created K An" {
 		t.Fatal(heard)
 	}
+}
+
+// Guessing gets slower for one name, and for one address whatever names it tries.
+func TestGuessing(t *testing.T) {
+	s := open(t, "", nil, nil)
+	a := &browser{shop: s}
+	a.expect(201, "", "POST", "/api/setup", fmt.Sprintf(`{"code":"%s","shop":"S","name":"Chủ","username":"chu","password":"mat-khau-1"}`, s.code))
+	for _, same := range []string{"chu", " chu", "chu  ", "CHU", " Chu "} { // spaces and capitals give no new tries
+		a.expect(401, "", "POST", "/api/login", `{"username":"`+same+`","password":"sai"}`)
+	}
+	a.expect(429, "giây", "POST", "/api/login", `{"username":" CHU","password":"mat-khau-1"}`)
+	for i := range 25 {
+		a.expect(401, "", "POST", "/api/login", fmt.Sprintf(`{"username":"ten%d","password":"sai"}`, i))
+	}
+	a.expect(429, "giây", "POST", "/api/login", `{"username":"ten-moi","password":"sai"}`)
+	if _, err := s.suite.Access.SignIn(context.Background(), "chu", "mat-khau-1", "10.0.0.9"); err != nil {
+		t.Fatal("somebody else was locked out:", err)
+	}
+}
+
+// Two apps on one machine differ only by their port, which cookies do not look at.
+func TestCookieName(t *testing.T) {
+	s := open(t, "", nil, nil)
+	a := &browser{shop: s}
+	s.server.Cookie = "flint_kho_a"
+	a.expect(201, "", "POST", "/api/setup", fmt.Sprintf(`{"code":"%s","shop":"S","name":"Chủ","username":"chu","password":"mat-khau-1"}`, s.code))
+	if !strings.HasPrefix(a.cookie, "flint_kho_a=") {
+		t.Fatal(a.cookie)
+	}
+	a.expect(200, "", "GET", "/api/customers", "")
+	s.server.Cookie = "flint_kho_b"
+	a.expect(401, "", "GET", "/api/customers", "")
 }

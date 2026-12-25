@@ -230,6 +230,11 @@ func (s *Service) Items(ctx context.Context, in Input) (out *Result, err error) 
 					return false, err
 				}
 			}
+			if qty.Filled() {
+				if _, err := qty.QuantityOrZero("Tồn đầu", cfg.QuantityDecimals); err != nil {
+					return false, err
+				}
+			}
 			if cost.Filled() {
 				item.Cost = cost
 			}

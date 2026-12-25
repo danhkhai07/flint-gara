@@ -105,6 +105,8 @@ func Routes(r *router.Router, s *app.Service) {
 		})
 	}
 	r.Handle("POST /api/quotes/{id}/send", router.Change(func(ctx context.Context, id string, _ struct{}) error { return s.SendQuote(ctx, id) }, quote))
+	r.Handle("POST /api/quotes/{id}/accept", router.Change(func(ctx context.Context, id string, _ struct{}) error { return s.AcceptQuote(ctx, id) }, quote))
+	r.Handle("POST /api/quotes/{id}/reopen", router.Change(func(ctx context.Context, id string, _ struct{}) error { return s.ReopenQuote(ctx, id) }, quote))
 	r.Handle("POST /api/quotes/{id}/reject", router.Change(func(ctx context.Context, id string, in app.ReasonInput) error {
 		return s.RejectQuote(ctx, id, in.Reason)
 	}, quote))

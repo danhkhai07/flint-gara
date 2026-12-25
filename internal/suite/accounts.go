@@ -114,10 +114,33 @@ var warehouseTargets = []access.Target{{Prefix: "items", Table: "items", Column:
 	{Prefix: "documents", Table: "documents", Column: "number"}, {Prefix: "users", Table: "users", Column: "name"}}
 
 // secret are the figures that only people with the right "cost" get to see.
-var secret = []string{"cost", "unit_cost", "current_cost", "value", "profit", "stock_value", "subtotal_cost"}
+var secret = []string{"cost", "unit_cost", "current_cost", "value", "profit", "stock_value", "subtotal_cost", "in_value", "out_value"}
 
 func about(a *access.Action, things ...string) bool {
 	return slices.ContainsFunc(things, func(t string) bool { return a.Path == "/api/"+t || strings.HasPrefix(a.Path, "/api/"+t+"/") })
+}
+
+// checkPaid asks for the right to handle money when a receipt also pays the supplier. A draft that someone with that
+// right has filled in may still be changed and completed, as long as the payment stays as it was.
+func checkPaid(ctx context.Context, db *database.DB, a *access.Action) error {
+	if !about(a, "documents") || a.Step || a.Method != "POST" && a.Method != "PUT" || access.May(a.Person, "money") {
+		return nil
+	}
+	var in struct {
+		Paid       kernel.Num `json:"paid"`
+		SupplierID string     `json:"supplier_id"`
+	}
+	if err := a.Decode(&in); err != nil {
+		return err
+	}
+	if in.Paid.Float() <= 0 {
+		return nil
+	}
+	same, err := database.Exists(ctx, db, "SELECT 1 FROM documents WHERE id=? AND paid=? AND supplier_id=?", a.ID, in.Paid.Float(), in.SupplierID)
+	if same || err != nil {
+		return err
+	}
+	return a.Demand(ctx, "money")
 }
 
 func change(label string, from, to int64) string {

@@ -227,26 +227,18 @@ func (s *Service) Document(ctx context.Context, id string) (*GarageDocument, err
 	return out, err
 }
 
-// Plan lays the jobs out over some days.
-func (s *Service) Plan(ctx context.Context, from string, days int) (*PlanView, error) {
-	cfg, clock := s.Config.Get(), s.clock()
-	today, now := clock.Today(), time.Now()
-	from = cmp.Or(kernel.DayOr(from), today)
-	open := domain.OpeningHours(cfg.OpenFrom, cfg.OpenTo)
-	midnight, _ := time.Parse(time.RFC3339, clock.Start(today))
-	out := &PlanView{Open: open.Open, Close: open.Close, Kinds: []string{}, Now: PlanNow{today, float64(now.Sub(midnight).Milliseconds()) / 36e5}}
+// laid is the work of some days: what stands where, and what it is.
+type laid struct {
+	open   domain.Hours
+	blocks map[string][]domain.Block
+	of     map[string]PlanBlock
+}
 
-	services, err := s.Services(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, x := range services {
-		if x.Category != "" && !slices.Contains(out.Kinds, x.Category) {
-			out.Kinds = append(out.Kinds, x.Category)
-		}
-	}
-	slices.Sort(out.Kinds)
-	rows, err := s.rows(ctx, JobFilter{InsideOrSince: clock.Start(kernel.AddDays(from, -60))})
+// lay puts the jobs and the bookings that are still to come on some days in a row. One booking can be left out.
+func (s *Service) lay(ctx context.Context, days []string, except string) (*laid, error) {
+	cfg, clock := s.Config.Get(), s.clock()
+	out := &laid{open: domain.OpeningHours(cfg.OpenFrom, cfg.OpenTo), of: map[string]PlanBlock{}}
+	rows, err := s.rows(ctx, JobFilter{InsideOrSince: clock.Start(kernel.AddDays(days[0], -60))})
 	if err != nil {
 		return nil, err
 	}
@@ -258,26 +250,81 @@ func (s *Service) Plan(ctx context.Context, from string, days int) (*PlanView, e
 	for _, l := range labour {
 		work[l.JobID] = append(work[l.JobID], l)
 	}
-	jobs, of := []domain.PlanJob{}, map[string]PlanBlock{}
+	jobs := []domain.PlanJob{}
 	for _, j := range rows {
 		hours, names, kind := workOf(work[j.ID])
 		jobs = append(jobs, domain.PlanJob{Job: j.Job, Hours: hours})
-		of[j.ID] = PlanBlock{ID: j.ID, Number: j.Number, Plate: j.Plate, PlateColor: j.PlateColor, VehicleName: j.VehicleName, CustomerName: j.CustomerName, Technician: j.Technician, Bay: j.Bay, Stage: j.Stage, Late: j.Late, Kind: kind, Work: names}
+		out.of[j.ID] = PlanBlock{ID: j.ID, Number: j.Number, Plate: j.Plate, PlateColor: j.PlateColor, VehicleName: j.VehicleName, CustomerName: j.CustomerName, Technician: j.Technician, Bay: j.Bay, Stage: j.Stage, Late: j.Late, Kind: kind, Work: names}
 	}
+	expected, err := s.Expected(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range expected {
+		if b.ID == except {
+			continue
+		}
+		kinds, kind := b.Kinds(), ""
+		if len(kinds) > 0 {
+			kind = kinds[0]
+		}
+		jobs = append(jobs, domain.PlanJob{Job: domain.Job{ID: b.ID, Status: domain.Received, ReceivedAt: b.StartsAt, PlannedAt: b.StartsAt}, Hours: b.Hours})
+		out.of[b.ID] = PlanBlock{ID: b.ID, Plate: b.Plate, PlateColor: "white", VehicleName: s.vehicleName(b.Make, b.Model, nil, b.Type), CustomerName: b.Name, Phone: b.Phone, Stage: domain.JobStage(domain.Received), Late: b.Overdue(time.Now()), Kind: kind, Work: kinds, Booking: string(b.Status)}
+	}
+	out.blocks = domain.Plan(jobs, days, out.open, clock, time.Now())
+	return out, nil
+}
+
+func (s *Service) planDay(p *laid, day string) PlanDay {
+	busy := domain.Busy(p.blocks[day], p.open)
+	d := PlanDay{Day: day, Closed: s.closedOn(day), Jobs: len(p.blocks[day]), Hours: busy, Load: domain.LoadOf(busy, s.Config.Get().Room()), Blocks: []PlanBlock{}}
+	for _, x := range p.blocks[day] {
+		b := p.of[x.JobID]
+		b.Start, b.End, b.More, b.Guess = x.Start, x.End, x.More, x.Guess
+		if b.Booking != "" && !b.More {
+			d.Booked++
+		}
+		d.Blocks = append(d.Blocks, b)
+	}
+	return d
+}
+
+// Plan lays the jobs and bookings out over some days.
+func (s *Service) Plan(ctx context.Context, from string, days int) (*PlanView, error) {
+	clock := s.clock()
+	today, now := clock.Today(), time.Now()
+	from = cmp.Or(kernel.DayOr(from), today)
 	shown := []string{}
 	for i := range min(31, max(1, days)) {
 		shown = append(shown, kernel.AddDays(from, i))
 	}
-	plan := domain.Plan(jobs, shown, open, clock, now)
-	for _, day := range shown {
-		d := PlanDay{Day: day, Jobs: len(plan[day]), Hours: domain.Busy(plan[day], open), Blocks: []PlanBlock{}}
-		for _, x := range plan[day] {
-			b := of[x.JobID]
-			b.Start, b.End, b.More, b.Guess = x.Start, x.End, x.More, x.Guess
-			d.Blocks = append(d.Blocks, b)
-		}
-		out.Days = append(out.Days, d)
+	p, err := s.lay(ctx, shown, "")
+	if err != nil {
+		return nil, err
 	}
+	midnight, _ := time.Parse(time.RFC3339, clock.Start(today))
+	out := &PlanView{Open: p.open.Open, Close: p.open.Close, Room: s.Config.Get().Room(), Kinds: []string{}, Now: PlanNow{today, float64(now.Sub(midnight).Milliseconds()) / 36e5}}
+	services, err := s.Services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range services {
+		if x.Category != "" && !slices.Contains(out.Kinds, x.Category) {
+			out.Kinds = append(out.Kinds, x.Category)
+		}
+	}
+	slices.Sort(out.Kinds)
+	for _, day := range shown {
+		out.Days = append(out.Days, s.planDay(p, day))
+	}
+	tomorrow := kernel.AddDays(today, 1)
+	if !slices.Contains(shown, tomorrow) {
+		if p, err = s.lay(ctx, []string{tomorrow}, ""); err != nil {
+			return nil, err
+		}
+	}
+	d := s.planDay(p, tomorrow)
+	out.Ahead = PlanAhead{Day: tomorrow, Closed: d.Closed, Jobs: d.Jobs, Booked: d.Booked, Load: d.Load, Calm: p.open.Open + domain.Calmest(d.Hours)}
 	return out, nil
 }
 

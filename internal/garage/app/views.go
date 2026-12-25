@@ -592,19 +592,34 @@ type Return struct {
 type PlanView struct {
 	Open  int       `json:"open"`
 	Close int       `json:"close"`
+	Room  int       `json:"room"` // vehicles at the same time
 	Kinds []string  `json:"kinds"`
 	Now   PlanNow   `json:"now"`
 	Days  []PlanDay `json:"days"`
+	Ahead PlanAhead `json:"ahead"`
+}
+
+// PlanAhead is tomorrow in one sentence.
+type PlanAhead struct {
+	Day    string         `json:"day"`
+	Closed bool           `json:"closed"`
+	Jobs   int            `json:"jobs"`
+	Booked int            `json:"booked"`
+	Load   domain.DayLoad `json:"load"`
+	Calm   int            `json:"calm"` // the quietest two hours begin at this hour
 }
 type PlanNow struct {
 	Day  string  `json:"day"`
 	Hour float64 `json:"hour"`
 }
 type PlanDay struct {
-	Day    string      `json:"day"`
-	Jobs   int         `json:"jobs"`
-	Hours  []int       `json:"hours"` // vehicles at work in each hour
-	Blocks []PlanBlock `json:"blocks"`
+	Day    string         `json:"day"`
+	Closed bool           `json:"closed"`
+	Jobs   int            `json:"jobs"`   // vehicles, booked ones among them
+	Booked int            `json:"booked"` // vehicles that still have to come
+	Load   domain.DayLoad `json:"load"`
+	Hours  []int          `json:"hours"` // vehicles at work in each hour
+	Blocks []PlanBlock    `json:"blocks"`
 }
 type PlanBlock struct {
 	ID           string          `json:"id"`
@@ -621,6 +636,8 @@ type PlanBlock struct {
 	Guess        bool            `json:"guess"`
 	More         bool            `json:"more"`
 	Work         []string        `json:"work"`
+	Booking      string          `json:"booking"` // waiting or confirmed; empty for a job
+	Phone        string          `json:"phone"`   // of who booked
 	Start        float64         `json:"start"`
 	End          float64         `json:"end"`
 }
@@ -630,6 +647,106 @@ type LabourRow struct {
 	Hours    float64 `json:"hours"`
 	Qty      float64 `json:"qty"`
 	Category string  `json:"category"`
+}
+
+// ---------- bookings ----------
+
+type BookingPage struct {
+	Demo    bool          `json:"demo"` // bookings stay in this browser
+	On      bool          `json:"on"`
+	Name    string        `json:"name"`
+	Logo    string        `json:"logo"`
+	Accent  string        `json:"accent"`
+	Address string        `json:"address"`
+	Phone   string        `json:"phone"`
+	Note    string        `json:"note"`
+	Open    int           `json:"open"`
+	Close   int           `json:"close"`
+	Types   []BookingType `json:"types"`
+}
+type BookingType struct {
+	ID    string        `json:"id"`
+	Label string        `json:"label"`
+	Kinds []string      `json:"kinds"`
+	Makes []BookingMake `json:"makes"`
+}
+type BookingMake struct {
+	Name   string   `json:"name"`
+	Models []string `json:"models"`
+}
+type BookingDay struct {
+	Day    string        `json:"day"`
+	Closed bool          `json:"closed"`
+	Free   bool          `json:"free"`
+	Hours  []BookingHour `json:"hours"`
+}
+type BookingHour struct {
+	Hour int  `json:"hour"`
+	Free bool `json:"free"`
+}
+
+// BookInput is what a customer fills in.
+type BookInput struct {
+	Type      string     `json:"type"`
+	Plate     string     `json:"plate"`
+	Make      string     `json:"make,omitempty"`
+	Model     string     `json:"model,omitempty"`
+	Kinds     []string   `json:"kinds,omitempty"`
+	Complaint string     `json:"complaint,omitempty"`
+	Name      string     `json:"name"`
+	Phone     string     `json:"phone"`
+	Day       string     `json:"day"`
+	Hour      kernel.Num `json:"hour"`
+	Website   string     `json:"website,omitempty"` // a trap for programs
+}
+type BookingMove struct {
+	Day  string     `json:"day"`
+	Hour kernel.Num `json:"hour"`
+}
+
+// MyBooking is what the customer's own link shows.
+type MyBooking struct {
+	Code      string               `json:"code"`
+	Status    domain.BookingStatus `json:"status"`
+	Open      bool                 `json:"open"` // it can still be moved or cancelled
+	Day       string               `json:"day"`
+	Hour      string               `json:"hour"`
+	StartsAt  string               `json:"starts_at"`
+	Type      string               `json:"type"`
+	Plate     string               `json:"plate"`
+	Vehicle   string               `json:"vehicle"`
+	Kinds     []string             `json:"kinds"`
+	Complaint string               `json:"complaint"`
+	Name      string               `json:"name"`
+}
+
+// BookingInput is a booking as staff write it down.
+type BookingInput struct {
+	Name      string     `json:"name"`
+	Phone     string     `json:"phone"`
+	Plate     string     `json:"plate"`
+	Type      string     `json:"type"`
+	Make      string     `json:"make,omitempty"`
+	Model     string     `json:"model,omitempty"`
+	Kinds     []string   `json:"kinds,omitempty"`
+	Complaint string     `json:"complaint,omitempty"`
+	StartsAt  string     `json:"starts_at"`
+	Hours     kernel.Num `json:"hours,omitempty"` // guessed from the kinds of work when empty
+	Note      string     `json:"note,omitempty"`
+}
+type BookingRow struct {
+	domain.Booking
+	Day         string   `json:"day"`
+	Kinds       []string `json:"kinds"`
+	Overdue     bool     `json:"overdue"`
+	VehicleID   string   `json:"vehicle_id"` // when the plate is known
+	VehicleName string   `json:"vehicle_name"`
+	PlateColor  string   `json:"plate_color"`
+	Owner       string   `json:"owner"` // in the books
+}
+type BookingList struct {
+	Today string       `json:"today"`
+	Rows  []BookingRow `json:"rows"`
 }
 
 // ---------- money and figures ----------

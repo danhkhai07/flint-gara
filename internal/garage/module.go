@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 
+	"flintsoftware.vn/flint-gara/internal/access"
 	"flintsoftware.vn/flint-gara/internal/garage/app"
 	"flintsoftware.vn/flint-gara/internal/garage/domain"
 	"flintsoftware.vn/flint-gara/internal/garage/sqlite"
@@ -122,12 +123,61 @@ func Routes(r *router.Router, s *app.Service) {
 	step(r, "assign", s, s.Assign)
 	step(r, "tick", s, s.Tick)
 
+	get("/api/bookings", func(ctx context.Context, _ *router.Request) (any, error) { return s.BookingList(ctx) })
+	get("/api/bookings/{id}", func(ctx context.Context, q *router.Request) (any, error) { return s.BookingView(ctx, q.Param("id")) })
+	router.Save(r, "/api/bookings", s.WriteBooking)
+	r.Handle("POST /api/bookings/{id}/confirm", router.Change(s.ConfirmBooking, s.BookingView))
+	r.Handle("POST /api/bookings/{id}/cancel", router.Change(s.CancelBooking, s.BookingView))
+	r.Handle("POST /api/bookings/{id}/miss", router.Change(s.MissBooking, s.BookingView))
+	r.Handle("POST /api/bookings/{id}/receive", func(ctx context.Context, q *router.Request) (router.Response, error) {
+		name := ""
+		if p := access.Asker(ctx); p != nil {
+			name = p.Name
+		}
+		id, err := s.ReceiveBooking(ctx, q.Param("id"), name)
+		return router.OK(router.IDReply{ID: id}, err)
+	})
+
 	get("/api/receipts", func(ctx context.Context, q *router.Request) (any, error) {
 		v := q.Query
 		return s.ReceiptList(ctx, app.ReceiptFilter{Kind: v.Get("kind"), Method: v.Get("method"), Customer: v.Get("customer"), From: v.Get("from"), To: v.Get("to"), Query: v.Get("q"), Limit: number(v.Get("limit"))})
 	})
 	r.Handle("POST /api/receipts", router.Create(s.TakeMoney, s.ReceiptView))
 	r.Handle("POST /api/receipts/{id}/cancel", router.Change(func(ctx context.Context, id string, _ app.ReasonInput) error { return s.CancelReceipt(ctx, id) }, done))
+}
+
+// PublicRoutes are what customers without an account use. They say which hours are free and show a booking to whoever
+// has its secret link, nothing else.
+func PublicRoutes(r *router.Router, s *app.Service) {
+	r.Handle("GET /api/booking", func(ctx context.Context, _ *router.Request) (router.Response, error) {
+		return router.OK(s.BookingPage(ctx))
+	})
+	r.Handle("GET /api/booking/days", func(ctx context.Context, q *router.Request) (router.Response, error) {
+		return router.OK(s.FreeDays(ctx, q.Query.Get("type"), q.Query["kind"]))
+	})
+	r.Handle("POST /api/booking", func(ctx context.Context, q *router.Request) (router.Response, error) {
+		var in app.BookInput
+		if err := q.Decode(&in); err != nil {
+			return router.Response{}, err
+		}
+		return router.Created(s.Book(ctx, in))
+	})
+	r.Handle("GET /api/booking/{code}", func(ctx context.Context, q *router.Request) (router.Response, error) {
+		return router.OK(s.MyBooking(ctx, q.Param("code")))
+	})
+	r.Handle("GET /api/booking/{code}/days", func(ctx context.Context, q *router.Request) (router.Response, error) {
+		return router.OK(s.MyFreeDays(ctx, q.Param("code")))
+	})
+	r.Handle("POST /api/booking/{code}/move", func(ctx context.Context, q *router.Request) (router.Response, error) {
+		var in app.BookingMove
+		if err := q.Decode(&in); err != nil {
+			return router.Response{}, err
+		}
+		return router.OK(s.MoveMine(ctx, q.Param("code"), in))
+	})
+	r.Handle("POST /api/booking/{code}/cancel", func(ctx context.Context, q *router.Request) (router.Response, error) {
+		return router.OK(s.CancelMine(ctx, q.Param("code")))
+	})
 }
 
 func done(context.Context, string) (router.DoneReply, error) { return router.Done, nil }
@@ -138,5 +188,5 @@ func step[In any](r *router.Router, name string, s *app.Service, do func(ctx con
 
 var Types = []any{app.CustomerInput{}, app.CustomerRow{}, app.CustomerDetail{}, app.PayInput{}, app.VehicleInput{}, app.VehicleRow{}, app.VehicleDetail{}, app.RemindInput{}, app.ServiceInput{}, domain.Service{}, app.KitInput{}, app.KitView{},
 	app.PartInput{}, app.PartRow{}, app.PartDetail{}, app.Need{}, app.PurchaseInput{}, app.PurchaseDraft{}, app.GarageDocument{}, app.JobInput{}, app.JobRow{}, app.JobList{}, app.JobView{}, app.AnswerInput{}, app.HandInput{}, app.WhenInput{},
-	app.DeliverInput{}, app.AssignInput{}, app.TickInput{}, app.ReasonInput{}, app.ReceiptInput{}, app.ReceiptRow{}, app.ReceiptList{}, app.PlanView{}, app.GarageOverview{}, app.GarageReport{}, app.Found{}}
-var Unions = []any{domain.JobStatuses, domain.JobStages, domain.WorkKinds, domain.WorkStates, domain.MoneyKinds, domain.Fits}
+	app.DeliverInput{}, app.AssignInput{}, app.TickInput{}, app.ReasonInput{}, app.ReceiptInput{}, app.ReceiptRow{}, app.ReceiptList{}, app.PlanView{}, app.BookingPage{}, app.BookingDay{}, app.BookInput{}, app.BookingMove{}, app.MyBooking{}, app.BookingInput{}, app.BookingList{}, app.GarageOverview{}, app.GarageReport{}, app.Found{}}
+var Unions = []any{domain.JobStatuses, domain.JobStages, domain.WorkKinds, domain.WorkStates, domain.MoneyKinds, domain.Fits, domain.BookingStatuses, domain.DayLoads}
