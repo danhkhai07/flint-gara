@@ -1,0 +1,19 @@
+import { useState } from 'react';
+import { dateRange, type DateRange } from '../../kit/filters';
+import { Thumb } from '../../kit/motion';
+import { PageHead } from '../../kit/ui';
+import { useApi } from '../../shared/api';
+import { DATE_PRESETS } from '../../shared/filters';
+import { fmtDate, fmtMoney, fmtQty } from '../../shared/format';
+import { report } from './api';
+
+interface Ranked { id?: string; name: string; net: number }
+function Ranks<R extends Ranked>({ title, rows, sub, empty }: { title: string; rows: R[]; sub: (row: R) => string; empty: string }) { const top = Math.max(1, ...rows.map((r) => r.net)); return <section className="panel"><header><h2>{title}</h2></header>{rows.length ? <ol className="ranks">{rows.map((r) => <li key={r.id ?? r.name}><div><b>{r.name}</b><span className="num">{fmtMoney(r.net)}</span></div><i><span style={{ width: r.net / top * 100 + '%' }} /></i><small>{sub(r)}</small></li>)}</ol> : <p className="muted">{empty}</p>}</section>; }
+export default function Report() {
+  const [range, setRange] = useState<DateRange>({ preset: 'month' }); const [from, to] = dateRange(range); const { data: r, error } = useApi(report(from, to)); const none = 'Chưa có xe nào giao trong thời gian này.';
+  return <><PageHead title="Báo cáo" sub={r && `Tính trên xe đã giao, ${fmtDate(r.from)} đến ${fmtDate(new Date(Date.parse(r.to) - 1).toISOString())}`} /><div className="range-row"><div className="switch" role="group" aria-label="Thời gian">{DATE_PRESETS.map(([k, l]) => <button key={k} type="button" aria-pressed={range.preset === k} onClick={() => setRange({ ...range, preset: k })}>{l}</button>)}<Thumb /></div>{range.preset === 'custom' && <div className="date-pair"><input type="date" aria-label="Từ ngày" value={range.from ?? ''} onChange={(e) => setRange({ ...range, from: e.target.value })} /><span>đến</span><input type="date" aria-label="Đến ngày" value={range.to ?? ''} onChange={(e) => setRange({ ...range, to: e.target.value })} /></div>}</div>
+    {error && <p className="form-error">{error}</p>}{!r && !error && <div className="home-wait" data-wait><i /><i /></div>}
+    {r && <><section className="panel figures"><div><span>Doanh thu</span><strong>{fmtMoney(r.revenue)}</strong><small>{r.jobs} xe{r.jobs > 0 && `, bình quân ${fmtMoney(Math.round(r.revenue / r.jobs))}`}</small></div><div><span>Tiền công</span><strong>{fmtMoney(r.labour_net)}</strong><small>{r.revenue > 0 && `${Math.round(r.labour_net / r.revenue * 100)}% doanh thu`}</small></div><div><span>Phụ tùng</span><strong>{fmtMoney(r.parts_net)}</strong><small>giá vốn và gia công ngoài {fmtMoney(r.cost)}</small></div><div><span>Lãi gộp</span><strong>{fmtMoney(r.profit)}</strong><small>{r.revenue > 0 && `${Math.round(r.profit / r.revenue * 100)}% doanh thu, chưa trừ hoa hồng`}</small></div></section>
+      <section className="panel"><header><h2>Thợ</h2><span className="muted">{r.commission_pct > 0 ? `Hoa hồng ${fmtQty(r.commission_pct)}% tiền công` : ''}{r.warranty > 0 && ` · ${r.warranty} hạng mục làm bảo hành`}</span></header>{r.technicians.length ? <div className="list-scroll"><table className="table"><thead><tr><th>Tên</th><th className="num">Xe</th><th className="num">Giờ công</th><th className="num">Tiền công</th><th className="num">Hoa hồng</th></tr></thead><tbody>{r.technicians.map((t) => <tr key={t.name}><td><b>{t.name}</b></td><td className="num">{t.jobs}</td><td className="num">{fmtQty(t.hours)}</td><td className="num">{fmtMoney(t.net)}</td><td className="num"><b>{fmtMoney(t.commission)}</b></td></tr>)}</tbody></table></div> : <p className="muted">{none}</p>}</section>
+      <div className="home-three"><Ranks title="Phụ tùng dùng nhiều" rows={r.parts} empty={none} sub={(x) => `${fmtQty(x.qty)} ${x.unit}`} /><Ranks title="Công việc" rows={r.services} empty={none} sub={(x) => `${fmtQty(x.qty)} lần`} /><Ranks title="Dòng xe" rows={r.makes} empty={none} sub={(x) => `${x.jobs} lượt`} /></div></>}</>;
+}

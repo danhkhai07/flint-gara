@@ -1,0 +1,38 @@
+/* Movement and press feedback, one speed scale: 120ms for a press, 180ms for a change of state, 280ms for things that travel. */
+:root { --out: cubic-bezier(.16, 1, .3, 1); }
+.thumb { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; transition: transform .32s var(--out), width .32s var(--out), opacity .15s; }
+.button, .filter-btn, .icon-btn, .pills button, .menu-list button, input, select, textarea { transition: background-color .16s, border-color .16s, color .16s, box-shadow .16s, transform .12s; }
+:is(.button, .icon-btn, .pills button, .advice button, .tabbar > *):active:not(:disabled) { transform: scale(.97); }
+.list .opens > td { transition: background-color .12s; }
+
+/* opening and leaving */
+.drop-in { transform-origin: 50% 0; animation: drop .2s var(--out); } @keyframes drop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+.menu-list { transform-origin: 20% 100%; } .filter-panel { transform-origin: 90% 0; }
+.toast { animation: toast .34s var(--out); } @keyframes toast { from { opacity: 0; transform: translate(-50%, 16px); } }
+.overlay { animation: fade .18s ease-out; } .overlay .modal { animation: rise .3s var(--out); } .side-sheet .modal { animation: slide .34s var(--out); }
+@keyframes fade { from { opacity: 0; } } @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } } @keyframes slide { from { transform: translateX(100%); } }
+[data-ghost] { pointer-events: none !important; animation: leave .15s ease-in forwards !important; } @keyframes leave { to { opacity: 0; } }
+[data-ghost] .modal { animation: sink .17s ease-in forwards; } .side-sheet[data-ghost] .modal { animation: away .17s ease-in forwards; } @keyframes sink { to { transform: translateY(10px) scale(.99); } } @keyframes away { to { transform: translateX(45%); } }
+.scrim { animation: fade .2s ease-out; }
+/* pages change at once, without a fade; the figures of a page grow only the first time it is opened */
+.page[data-seen] :is(.flow-bars span, .ranks i span) { animation: none; }
+[data-held], [data-held] * { animation: none !important; transition: none !important; }
+html:has(.app) { overflow-y: scroll; } html:has(body.modal-open) { overflow: hidden; } /* short and long pages keep the same width */
+
+/* amounts that change while a quote is written */
+.digit { display: inline-block; } .digit.up { animation: digit-up .34s var(--out); } .digit.down { animation: digit-down .34s var(--out); }
+@keyframes digit-up { from { opacity: 0; transform: translateY(.55em); } } @keyframes digit-down { from { opacity: 0; transform: translateY(-.55em); } }
+.edit-more, .qr, .pay-row, .car-list, .advice { animation: unfold .24s var(--out); } @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
+
+/* figures of the overview */
+.flow-bars span { transform-origin: 50% 100%; animation: grow .55s var(--out) backwards; transition: opacity .15s; } @keyframes grow { from { transform: scaleY(0); } }
+.flow-bars:hover button:not(.on) span { opacity: .45; } .flow-tip { animation: fade .12s ease-out; }
+.ranks i span { transform-origin: 0 50%; animation: stretch .55s var(--out) backwards; } @keyframes stretch { from { transform: scaleX(0); } }
+.home-wait i, .list-wait i { animation: wait 1.2s ease-in-out .25s infinite alternate; } @keyframes wait { to { opacity: .5; } }
+
+@media (prefers-reduced-motion: reduce) { /* colour and fades stay, nothing travels */
+  *, ::before, ::after { transition-property: background-color, border-color, color, opacity, box-shadow !important; }
+  .drop-in, .toast, .overlay .modal, .side-sheet .modal, .digit, .edit-more, .qr, .pay-row, .car-list, .advice, .flow-bars span, .ranks i span { animation-name: fade !important; }
+  .home-wait i, .list-wait i { animation: none; } .today-row:hover { transform: none; }
+}
+@media (max-width: 640px) { .overlay:not(.side-sheet) .modal { animation: lift .3s var(--out); } @keyframes lift { from { transform: translateY(100%); } } }

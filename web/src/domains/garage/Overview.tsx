@@ -1,0 +1,33 @@
+import { useState } from 'react';
+import { Icon } from '../../kit/icons';
+import { PageHead } from '../../kit/ui';
+import { useApi } from '../../shared/api';
+import { fmtDay, fmtMoney } from '../../shared/format';
+import { Link } from '../../shared/router';
+import { can } from '../../shared/session';
+import type { GarageFlow } from '../../shared/types.gen';
+import { overview } from './api';
+import { Phone } from './bits';
+import { PartTile, Plate, Stage } from './drawings';
+import { dueText, OPEN_STAGES, soon, STAGES } from './labels';
+
+const short = (n: number) => n >= 1e6 ? (n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n); const nice = (n: number) => { const p = 10 ** Math.floor(Math.log10(n || 1)); return [1, 2, 2.5, 5, 10].map((x) => x * p).find((x) => x >= n) ?? 1; };
+// Thirty days of delivered work: labour stands on parts, one day is one bar.
+function Flow({ days }: { days: GarageFlow[] }) {
+  const [on, setOn] = useState<number | null>(null); const top = nice(Math.max(1, ...days.map((d) => d.parts + d.labour))); const d = on === null ? null : days[on]; const pct = (n: number) => n / top * 100 + '%';
+  return <figure className="flow"><figcaption><span><i className="k-labour" />Tiền công</span><span><i className="k-parts" />Phụ tùng</span></figcaption><div className="flow-plot" onMouseLeave={() => setOn(null)}>{[1, .5].map((x) => <span key={x} className="flow-line" style={{ bottom: x * 100 + '%' }}><i>{short(top * x)}</i></span>)}
+    <div className="flow-bars">{days.map((x, i) => <button key={x.day} type="button" className={i === on ? 'on' : ''} aria-label={`${fmtDay(x.day)}: công ${fmtMoney(x.labour)}, phụ tùng ${fmtMoney(x.parts)}`} onMouseEnter={() => setOn(i)} onFocus={() => setOn(i)} onBlur={() => setOn(null)}><span className="k-labour" style={{ height: pct(x.labour) }} /><span className="k-parts" style={{ height: pct(x.parts) }} /></button>)}</div>
+    {d && <div className="flow-tip" style={{ left: `clamp(84px, ${((on ?? 0) + .5) / days.length * 100}%, calc(100% - 84px))` }}><b>{fmtDay(d.day)}</b><span>Công<b>{fmtMoney(d.labour)}</b></span><span>Phụ tùng<b>{fmtMoney(d.parts)}</b></span><span>Xe đã giao<b>{d.jobs}</b></span></div>}</div><div className="flow-axis"><span>{fmtDay(days[0]?.day).slice(0, 5)}</span><span>{fmtDay(days[Math.floor(days.length / 2)]?.day).slice(0, 5)}</span><span>Hôm nay</span></div></figure>;
+}
+export default function Overview() {
+  const { data: o, error } = useApi(overview); if (error) return <p className="form-error">{error}</p>; if (!o) return <div className="home-wait" data-wait><i /><i /><i /></div>;
+  if (o.unused) return <><PageHead title="Bắt đầu" /><section className="panel first-steps"><ol>{([['/phu-tung', 'Đưa phụ tùng vào kho', 'Nhập từ Excel kèm tồn đầu và vị trí kệ, hoặc thêm từng mã.', o.has_items], ['/cong-tho', 'Ghi sẵn tiền công', 'Bảng công và các gói hay làm, để báo giá bằng một lần chọn.', false], ['/cau-hinh', 'Khai báo xưởng', 'Tên gara, logo, khoang sửa, thợ, tài khoản nhận chuyển khoản.', false], ['/phieu-sua/moi', 'Nhận chiếc xe đầu tiên', 'Chỉ cần biển số và tên khách.', false]] as const).map(([to, t, n, done]) => <li key={to} className={done ? 'done' : ''}><Link to={to}><b>{t}</b><span>{n}</span></Link></li>)}</ol></section></>;
+  const change = o.revenue_before ? Math.round((o.revenue / o.revenue_before - 1) * 100) : null; const late = o.jobs.filter((j) => j.late);
+  return <><PageHead title="Tổng quan">{can('jobs') && <Link className="button primary" to="/phieu-sua/moi"><Icon name="plus" size={17} />Nhận xe</Link>}</PageHead>
+    <section className="panel floor"><header><h2>{o.inside ? `${o.inside} xe đang trong xưởng` : 'Xưởng đang trống'}</h2>{late.length > 0 && <span className="text-danger">{late.length} xe trễ hẹn giao</span>}<Link to="/xuong">Xem danh sách xe</Link></header><div className="floor-lanes">{OPEN_STAGES.map((s) => <div key={s} className={s}><Stage stage={s}>{STAGES[s]}</Stage><strong>{o.stages[s]}</strong><span className="plates">{o.jobs.filter((j) => j.stage === s).slice(0, 6).map((j) => <Link key={j.id} to={'/xuong?open=' + j.id} className={j.late ? 'late' : ''} title={`${j.vehicle_name}, ${j.customer_name}${j.promised_at ? `, hẹn ${soon(j.promised_at)}` : ''}`}><Plate plate={j.plate} color={j.plate_color} /></Link>)}</span></div>)}</div></section>
+    <section className="panel money-panel"><div className="money-main"><span>Doanh thu tháng này</span><strong>{fmtMoney(o.revenue)}</strong><p>{o.done_month} xe đã giao{change !== null && <>, <b className={change < 0 ? 'text-danger' : 'text-green'}>{change < 0 ? 'giảm' : 'tăng'} {Math.abs(change)}%</b> so với cùng kỳ tháng trước</>}</p>
+      <dl className="totals">{o.profit !== undefined && <div><dt>Lãi gộp</dt><dd>{fmtMoney(o.profit)}</dd></div>}<div><dt>Tiền công</dt><dd>{fmtMoney(o.labour_net)}</dd></div><div><dt>Phụ tùng</dt><dd>{fmtMoney(o.parts_net)}</dd></div><div><dt>Thực thu hôm nay</dt><dd>{fmtMoney(o.cash_today)}</dd></div>{o.stock_value !== undefined && <div><dt>Giá trị kho phụ tùng</dt><dd>{fmtMoney(o.stock_value)}</dd></div>}</dl></div><Flow days={o.flows} /></section>
+    <div className="home-three"><section className="panel"><header><h2>Cần nhập</h2><Link to="/can-nhap">{o.needs_count} mã</Link></header>{o.needs.length ? <ul className="home-list">{o.needs.map((n) => <li key={n.id}><Link to={'/phu-tung?open=' + n.id}><PartTile category={n.category} size={40} /><div><b>{n.name}</b><small>{n.available < 0 ? 'thiếu' : 'còn'} {Math.abs(n.available).toLocaleString('vi-VN')} {n.unit}</small></div>{n.jobs.length > 0 ? <em className="text-danger">{n.jobs.length} xe chờ</em> : null}</Link></li>)}</ul> : <p className="muted">Kho đủ hàng.</p>}</section>
+      <section className="panel"><header><h2>Tới hạn bảo dưỡng</h2><Link to="/nhac-bao-duong">{o.reminders_count} xe</Link></header>{o.reminders.length ? <ul className="home-list">{o.reminders.map((v) => <li key={v.id}><Link to={'/xe?open=' + v.id}><Plate plate={v.plate} color={v.plate_color} /><div><b>{v.customer_name}</b><small>{v.name}</small></div><em className={(v.due_in ?? 0) < 0 ? 'text-danger' : ''}>{dueText(v.due_in)}</em></Link></li>)}</ul> : <p className="muted">Chưa có xe nào tới hạn.</p>}</section>
+      <section className="panel"><header><h2>Khách còn nợ</h2><Link to="/khach-hang?tab=debt">{fmtMoney(o.receivable)}</Link></header>{o.owing.length ? <ul className="home-list">{o.owing.map((c) => <li key={c.id}><Link to={'/khach-hang?open=' + c.id}><div><b>{c.name}</b><small><Phone value={c.phone} /></small></div><em>{fmtMoney(c.receivable)}</em></Link></li>)}</ul> : <p className="muted">Không ai còn nợ.</p>}</section></div></>;
+}

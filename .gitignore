@@ -1,0 +1,10 @@
+/bin/
+/web/node_modules/
+/web/dist/*
+!/web/dist/.gitkeep
+/web/dist-demo/
+/web/src/demo/wasm_exec.js
+/web/src/demo/flint.wasm
+*.sqlite
+*.sqlite-*
+.wrangler/

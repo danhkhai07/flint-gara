@@ -1,0 +1,17 @@
+// 20px stroke icons; category icons are chosen in config.categoryIcons.
+const PATHS: Record<string, string> = {
+  globe: 'M10 17a7 7 0 100-14 7 7 0 000 14zM3 10h14M10 3c-2.500 2-3.500 4.500-3.500 7s1 5 3.500 7c2.500-2 3.500-4.500 3.500-7s-1-5-3.500-7z', phone: 'M5 3h3l1.500 4-2 1.500a9 9 0 004 4l1.500-2 4 1.500v3a1.500 1.500 0 01-1.600 1.500A13.500 13.500 0 013.500 4.600 1.500 1.500 0 015 3z', chat: 'M3 4h14v10H9l-4 3v-3H3z', calendar: 'M3 5h14v12H3zM3 9h14M7 3v4M13 3v4', target: 'M10 17a7 7 0 100-14 7 7 0 000 14zM10 13a3 3 0 100-6 3 3 0 000 6z',
+  chart: 'M3 17h14M5.500 14v-4M10 14V5M14.500 14V8', mail: 'M3 5h14v10H3zM3 6l7 5 7-5', pin: 'M10 17s5.500-5 5.500-9a5.500 5.500 0 00-11 0c0 4 5.500 9 5.500 9zM10 10a2 2 0 100-4 2 2 0 000 4', cake: 'M3 17h14M4.500 17v-6h11v6M10 11V7.500M10 4.500v.01M4.500 14c1.800 1.200 3.700 1.200 5.500 0s3.700-1.200 5.500 0',
+  copy: 'M7 7h9v10H7zM4 13V3h9', board: 'M3 4h4v12H3zM8.500 4h4v8h-4zM14 4h3v10h-3z', repeat: 'M4 9a6 6 0 0110-3l2 2M16 4v4h-4M16 11a6 6 0 01-10 3l-2-2M4 16v-4h4',
+  next: 'M8 5l5 5-5 5', home: 'M3 9l7-6 7 6v8h-5v-5H8v5H3z', pos: 'M3 4h2l2 9h8l2-6H6.2M8 17h.01M14 17h.01', order: 'M5 3h10v14l-2.5-1.5L10 17l-2.5-1.5L5 17zM8 7h4M8 10.5h4', quote: 'M5 3h7l3 3v11H5zM8 9h4M8 12h4',
+  users: 'M7.5 9a3 3 0 100-6 3 3 0 000 6zM2 17c0-3 2.5-5 5.500-5s5.500 2 5.500 5M13.500 3.500a3 3 0 010 5M15 12.300c1.900.7 3 2.500 3 4.700', money: 'M3 5h14v10H3zM10 12.300a2.300 2.300 0 100-4.600 2.300 2.300 0 000 4.600M5.500 7.500v0M14.500 12.500v0',
+  box: 'M3 6l7-3 7 3v8l-7 3-7-3zM3 6l7 3 7-3M10 9v8', list: 'M7 5h10M7 10h10M7 15h10M3 5h.01M3 10h.01M3 15h.01', truck: 'M2 5h10v9H2zM12 8h3l3 3v3h-6M5.500 16a1.500 1.500 0 100-3 1.500 1.500 0 000 3M14.500 16a1.500 1.500 0 100-3 1.500 1.500 0 000 3', doc: 'M4 4h12v12H4zM4 8h12M8 8v8',
+  gear: 'M3 6h8M15 6h2M3 14h2M9 14h8M13 8a2 2 0 100-4 2 2 0 000 4M7 16a2 2 0 100-4 2 2 0 000 4', bolt: 'M11 2L4 11h5l-1 7 7-9h-5z', drop: 'M10 2.500c3 3.500 5 6 5 8.700a5 5 0 01-10 0c0-2.700 2-5.200 5-8.700z', paint: 'M4 3h11v5H4zM15 5h2v5h-7v2M9 12h2v5H9z',
+  menu: 'M3 5.500h14M3 10h14M3 14.500h14', close: 'M5 5l10 10M15 5L5 15', undo: 'M4 8h8a4.500 4.500 0 010 9H8M4 8l3.500-3.500M4 8l3.500 3.500', print: 'M6 7V3h8v4M6 14H3V7h14v7h-3M6 11.500h8V17H6z', tag: 'M3 3h7l7 7-7 7-7-7zM6.500 6.500h.01', note: 'M4 16l1-4 8-8 3 3-8 8zM11 6l3 3', clock: 'M10 17a7 7 0 100-14 7 7 0 000 14zM10 6v4l3 2', keyboard: 'M2 5h16v10H2zM5 8h.01M8 8h.01M11 8h.01M14 8h.01M6 12h8', sliders: 'M3 6h8M15 6h2M3 14h2M9 14h8M13 8a2 2 0 100-4 2 2 0 000 4M7 16a2 2 0 100-4 2 2 0 000 4',
+  wrench: 'M16.500 6.500a4 4 0 01-5.300 4.300L6 16a1.700 1.700 0 01-2.400-2.400l5.200-5.200a4 4 0 015-5.200L11.500 5.500l3 3z', search: 'M9 15A6 6 0 109 3a6 6 0 000 12zM13.500 13.500L17 17', back: 'M12 4l-6 6 6 6', plus: 'M10 4v12M4 10h12', minus: 'M4 10h12', trash: 'M4 6h12M8 6V4h4v2M6 6l.7 11h6.600L14 6', check: 'M4 10.500l4 4 8-9', cart: 'M3 4h2l2 9h8l2-6H6.200', person: 'M10 9a3 3 0 100-6 3 3 0 000 6zM4 17c0-3.300 2.700-5.500 6-5.500s6 2.200 6 5.500',
+};
+/** A product with its own drawings puts them in place of these, also on the pages it shares. */
+export const setDrawings = (drawings: Record<string, string>) => { Object.assign(PATHS, drawings); };
+export function Icon({ name = 'box', size = 20 }: { name?: string; size?: number }) {
+  return <svg className="icon" width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name] ?? PATHS.box!} /></svg>;
+}

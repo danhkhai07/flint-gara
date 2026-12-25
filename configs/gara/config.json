@@ -1,0 +1,78 @@
+{
+  "modules": ["gara"],
+  "brand": { "name": "Flint Gara", "tagline": "Phụ tùng, phiếu sửa chữa và lịch sử xe", "accent": "#383838", "logo": "/flint.svg" },
+  "company": {
+    "name": "Gara Flint Demo",
+    "address": "215 Quốc lộ 13, Hiệp Bình Phước, Thủ Đức, TP.HCM",
+    "phone": "0900 000 000",
+    "taxCode": "0300000000",
+    "bank": "Ngân hàng Demo · 0000 0000 0000"
+  },
+  "labels": { "item": "Phụ tùng", "itemShort": "phụ tùng", "warehouse": "Kho", "supplier": "Nhà cung cấp", "customer": "Khách hàng", "job": "Phiếu sửa chữa" },
+  "currency": { "code": "VND", "symbol": "₫", "decimals": 0 },
+  "quantityDecimals": 2,
+  "utcOffsetMinutes": 420,
+  "vehicleTypes": [
+    { "id": "car", "label": "Ô tô", "next_km": 5000, "next_months": 6 },
+    { "id": "bike", "label": "Xe máy", "next_km": 3000, "next_months": 3 }
+  ],
+  "makes": {
+    "car": {
+      "Toyota": ["Vios", "Innova", "Fortuner", "Corolla Altis", "Corolla Cross", "Camry", "Yaris Cross", "Veloz Cross", "Raize", "Wigo", "Hilux"],
+      "Hyundai": ["Accent", "Grand i10", "Creta", "Tucson", "Santa Fe", "Elantra", "Stargazer"],
+      "Kia": ["Morning", "Soluto", "K3", "Cerato", "Seltos", "Sonet", "Sorento", "Carnival"],
+      "Mazda": ["2", "3", "6", "CX-3", "CX-30", "CX-5", "CX-8", "BT-50"],
+      "Honda": ["City", "Civic", "HR-V", "CR-V", "Accord", "BR-V"],
+      "Ford": ["Ranger", "Everest", "Territory", "EcoSport", "Explorer", "Transit"],
+      "Mitsubishi": ["Xpander", "Attrage", "Outlander", "Triton", "Pajero Sport", "Xforce"],
+      "VinFast": ["Fadil", "Lux A2.0", "Lux SA2.0", "VF 3", "VF 5", "VF 6", "VF 8"],
+      "Suzuki": ["XL7", "Ertiga", "Swift", "Carry"],
+      "Nissan": ["Almera", "Navara", "Sunny"]
+    },
+    "bike": {
+      "Honda": ["Vision", "Air Blade", "SH", "SH Mode", "Lead", "Vario", "Wave Alpha", "Wave RSX", "Future", "Winner X", "Blade"],
+      "Yamaha": ["Exciter", "Sirius", "Jupiter", "Grande", "Janus", "NVX", "Latte", "FreeGo"],
+      "Piaggio": ["Vespa", "Liberty", "Medley"],
+      "Suzuki": ["Raider", "Burgman", "Satria"],
+      "SYM": ["Attila", "Elegant", "Galaxy"]
+    }
+  },
+  "bays": ["Cầu nâng 1", "Cầu nâng 2", "Khoang điện lạnh", "Bàn nâng xe máy 1", "Bàn nâng xe máy 2"],
+  "technicians": ["Trọng Nghĩa", "Hữu Phước", "Quang Vinh"],
+  "commission": 20,
+  "numbering": {
+    "job": "SC", "collect": "PT", "refund": "PC", "job_return": "TK", "customer": "KH", "service": "DV",
+    "receipt": "PN", "issue": "PX", "transfer": "CK", "count": "KK", "supplier_return": "TH", "item": "VT", "supplier": "NCC", "warehouse": "K"
+  },
+  "units": ["Cái", "Bộ", "Cặp", "Lít", "Chai", "Bình", "Lon", "Sợi", "Mét", "Kg"],
+  "itemFields": [
+    { "id": "brand", "label": "Thương hiệu" },
+    { "id": "oem", "label": "Mã hãng / OEM" },
+    { "id": "origin", "label": "Loại hàng" }
+  ],
+  "origins": ["Chính hãng", "OEM", "Thay thế", "Tháo xe"],
+  "repairIssueReason": "repair",
+  "issueReasons": [
+    { "id": "repair", "label": "Xuất cho phiếu sửa" },
+    { "id": "sale", "label": "Bán lẻ phụ tùng" },
+    { "id": "internal", "label": "Dùng trong xưởng" },
+    { "id": "damage", "label": "Hỏng, xuất hủy" },
+    { "id": "other", "label": "Khác" }
+  ],
+  "paymentMethods": ["Tiền mặt", "Chuyển khoản", "Quẹt thẻ"],
+  "transferMethod": "Chuyển khoản",
+  "transfer": { "bin": "970436", "account": "0000000000", "name": "FLINT DEMO" },
+  "taxRates": [0, 8, 10],
+  "defaultTaxRate": 0,
+  "remindDays": 14,
+  "openFrom": 8,
+  "openTo": 18,
+  "quoteTerms": "Giá đã gồm công và phụ tùng nêu trên. Phát sinh thêm sẽ báo khách trước khi làm.",
+  "deliverTerms": "Bảo hành theo từng hạng mục ghi trên phiếu. Khi bảo hành vui lòng mang theo phiếu này hoặc đọc biển số xe.",
+  "allowNegativeStock": false,
+  "demo": {
+    "enabled": true,
+    "seed": "demo.json",
+    "users": [["chu", "Anh Khoa", "owner"], ["quanly", "Minh Tâm", "manager"], ["covan", "Thanh Trúc", "adviser"], ["thukho", "Quốc Bảo", "stock"], ["tho", "Trọng Nghĩa", "tech"]]
+  }
+}
